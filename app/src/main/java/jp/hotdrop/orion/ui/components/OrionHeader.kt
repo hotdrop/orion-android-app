@@ -37,7 +37,6 @@ import jp.hotdrop.orion.ui.theme.OrionTheme
 fun OrionHeader(
     title: String,
     isShowingBackNavigation: Boolean,
-    onSettingsClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,11 +54,13 @@ fun OrionHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OrionSystemStatus(title, Modifier.weight(1f).padding(end = 8.dp))
-            OrionHeaderAction(
-                label = if (isShowingBackNavigation) "RETURN" else "CONFIG",
-                accessibilityLabel = if (isShowingBackNavigation) "前の画面へ戻る" else "Settingsを開く",
-                onClick = if (isShowingBackNavigation) onBackClick else onSettingsClick,
-            )
+            if (isShowingBackNavigation) {
+                OrionHeaderAction(
+                    label = "RETURN",
+                    accessibilityLabel = "前の画面へ戻る",
+                    onClick = onBackClick,
+                )
+            }
         }
     }
 }
@@ -124,8 +125,15 @@ private fun OrionHeaderPreview() {
         OrionHeader(
             title = OrionTopLevelDestination.Incoming.title,
             isShowingBackNavigation = false,
-            onSettingsClick = {},
             onBackClick = {},
         )
+    }
+}
+
+@Preview
+@Composable
+private fun ReportHeaderPreview() {
+    OrionTheme {
+        OrionHeader(title = "REPORT", isShowingBackNavigation = true, onBackClick = {})
     }
 }

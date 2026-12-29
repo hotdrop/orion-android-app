@@ -1,6 +1,5 @@
 package jp.hotdrop.orion.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -58,19 +57,11 @@ internal fun OrionAppShell(
     val navController = rememberNavController()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val isShowingSettings = currentRoute == OrionDestination.SETTINGS_ROUTE
-    val isShowingArchiveEditor = when (currentRoute) {
-        OrionDestination.RECORD_EDIT_ROUTE,
-        OrionDestination.RECORD_DETAIL_ROUTE,
-        OrionDestination.ANALYSIS_ROUTE -> true
-        else -> false
-    }
-    val isShowingMemoEditor = currentRoute == OrionDestination.INCOMING_MEMO_ROUTE
-    val isShowingSecondaryDestination = isShowingSettings || isShowingArchiveEditor || isShowingMemoEditor
+    val isShowingSecondaryDestination = currentRoute != null && OrionTopLevelDestination.fromRoute(currentRoute) == null
     val currentTopLevelDestination = OrionTopLevelDestination.fromRoute(currentRoute) ?: selectedDestination
     val currentTitle = when {
-        isShowingMemoEditor -> "EDIT PERSONAL NOTE"
-        isShowingSettings -> OrionDestination.SETTINGS_TITLE
+        currentRoute == OrionDestination.INCOMING_MEMO_ROUTE -> "EDIT PERSONAL NOTE"
+        currentRoute == OrionDestination.IMPORT_ROUTE || currentRoute == OrionDestination.REPORT_ROUTE -> "REPORT"
         currentRoute == OrionDestination.ANALYSIS_ROUTE -> "FOCUS ANALYSIS"
         currentRoute == OrionDestination.RECORD_DETAIL_ROUTE -> {
             if (currentBackStackEntry?.arguments?.getString("kind") == "focus") {
@@ -88,10 +79,6 @@ internal fun OrionAppShell(
     }
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
-    BackHandler(enabled = isShowingSettings) {
-        navController.popBackStack()
-    }
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = OrionDeepNavy,
@@ -100,11 +87,6 @@ internal fun OrionAppShell(
             OrionHeader(
                 title = currentTitle,
                 isShowingBackNavigation = isShowingSecondaryDestination,
-                onSettingsClick = {
-                    navController.navigate(OrionDestination.SETTINGS_ROUTE) {
-                        launchSingleTop = true
-                    }
-                },
                 onBackClick = { backPressedDispatcher?.onBackPressed() },
             )
         },
@@ -139,8 +121,7 @@ private fun OrionRootPreview() {
             navHost = { _, modifier ->
                 IncomingIntelligenceScreen(
                     uiState = IncomingIntelligenceUiState(),
-                    onSync = {},
-                    onOpenSettings = {},
+                    onImport = {},
                     onOpenDocument = {},
                     modifier = modifier,
                 )

@@ -9,12 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,10 +42,8 @@ fun IncomingIntelligenceDocumentCard(
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
     memo: String = "",
-    isSyncTarget: Boolean = true,
     onToggleFavorite: () -> Unit = {},
     onEditMemo: () -> Unit = {},
-    onDelete: () -> Unit = {},
     playbackEnabled: Boolean = false,
 ) {
     val signalColor = if (isNew) OrionCyan else OrionCyanMuted
@@ -72,7 +69,7 @@ fun IncomingIntelligenceDocumentCard(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
-                    text = if (isNew) "NEW SIGNAL" else "READ SIGNAL",
+                    text = if (isNew) "NEW" else "READ",
                     color = signalColor,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
@@ -109,12 +106,6 @@ fun IncomingIntelligenceDocumentCard(
             playbackEnabled = playbackEnabled,
             onEdit = onEditMemo,
         )
-        if (!isSyncTarget) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("同期対象外", color = OrionTextMuted, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDelete) { Text("REMOVE", color = OrionCyan) }
-            }
-        }
     }
 }
 
@@ -133,7 +124,7 @@ private fun IncomingIntelligenceDocumentCardNewPreview() {
 
 @Preview
 @Composable
-private fun IncomingIntelligenceDocumentCardCachedPreview() {
+private fun IncomingIntelligenceDocumentCardReadPreview() {
     OrionTheme {
         IncomingIntelligenceDocumentCard(
             title = "Agentic RAG: Production Architecture Notes",
@@ -170,17 +161,6 @@ private fun IncomingDocumentLongNotePreview() {
             onClick = {},
             isFavorite = true,
             memo = "再コンポーズの測定方法と改善の手順を調査する。\n\n描画処理を分離する。\n実機でフレーム時間を確認する。"
-        )
-    }
-}
-
-@Preview(name = "Orphan / two lines", widthDp = 360)
-@Composable
-private fun IncomingDocumentOrphanPreview() {
-    OrionTheme {
-        IncomingIntelligenceDocumentCard(
-            title = "保存しておく調査記録", updatedAtLabel = "09/04 08:00", isNew = false,
-            onClick = {}, isSyncTarget = false, memo = "ローカル記録を保持。\n後で確認する。",
         )
     }
 }

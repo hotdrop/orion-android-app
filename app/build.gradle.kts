@@ -65,21 +65,17 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.dagger.hilt.android)
-    implementation(libs.google.play.services.auth)
     ksp(libs.dagger.hilt.compiler)
     // Hilt 2.61 が推移的に取得する 2.3.21 では Kotlin 2.5 のメタデータを読めない。
     ksp(libs.kotlin.metadata.jvm)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.room.testing)
     // Room's migration test serializers require 1.8.1. Align the target debug APK too:
     // AndroidTest uses the app runtime version through consistent resolution.
     debugImplementation(libs.kotlinx.serialization.core)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

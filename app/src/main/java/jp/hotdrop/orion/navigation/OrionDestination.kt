@@ -22,8 +22,11 @@ object OrionDestination {
     const val INCOMING_DOCUMENT_ID = "documentId"
     fun incomingMemoRoute(documentId: String): String = "incoming/memo/${Uri.encode(documentId)}"
 
-    const val SETTINGS_ROUTE = "settings"
-    const val SETTINGS_TITLE = "SYSTEM SETTINGS"
+    const val IMPORT_ROUTE = "incoming/import"
+    const val REPORT_ROUTE = "incoming/report/{documentId}"
+
+    fun reportRoute(id: String) = "incoming/report/${Uri.encode(id)}"
+
     const val RECORD_DETAIL_ROUTE = "archive/{kind}/detail/{recordId}"
     const val RECORD_EDIT_ROUTE = "archive/{kind}/edit/{recordId}"
     const val ANALYSIS_ROUTE = "archive/analysis"

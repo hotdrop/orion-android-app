@@ -97,3 +97,27 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("DROP TABLE knowledge_archive_entries")
     }
 }
+
+/** Drive専用の4テーブルだけを廃止し、分析下書き・分析範囲を含むPersonalは変更しない。 */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE reports (
+                id TEXT NOT NULL PRIMARY KEY,
+                title TEXT NOT NULL,
+                markdown TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                isNew INTEGER NOT NULL,
+                isFavorite INTEGER NOT NULL,
+                memo TEXT NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE incoming_personal_documents")
+        db.execSQL("DROP TABLE incoming_intelligence_documents")
+        db.execSQL("DROP TABLE incoming_intelligence_sync_state")
+        db.execSQL("DROP TABLE settings")
+    }
+}

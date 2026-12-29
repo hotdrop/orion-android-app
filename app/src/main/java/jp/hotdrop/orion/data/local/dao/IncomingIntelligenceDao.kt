@@ -3,60 +3,34 @@ package jp.hotdrop.orion.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Upsert
 import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceEntity
-import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceSyncStateEntity
+import jp.hotdrop.orion.data.local.entity.ReportSummary
 import kotlinx.coroutines.flow.Flow
 
+/** 各操作で変更する列を限定し、別の画面で更新されたメモや既読状態を上書きしない。 */
 @Dao
 interface IncomingIntelligenceDao {
-    @Query(
-        "SELECT * FROM incoming_intelligence_documents " +
-            "WHERE root_folder_id = :rootFolderId ORDER BY modified_at DESC, title ASC",
-    )
-    fun observeDocuments(rootFolderId: String): Flow<List<IncomingIntelligenceEntity>>
+    @Query("SELECT id, title, createdAt, updatedAt, isNew, isFavorite, memo FROM reports ORDER BY updatedAt DESC, rowid DESC")
+    fun observe(): Flow<List<ReportSummary>>
 
-    @Query("SELECT * FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId")
-    suspend fun getDocuments(rootFolderId: String): List<IncomingIntelligenceEntity>
-
-    @Query("SELECT last_synced_at FROM incoming_intelligence_sync_state WHERE root_folder_id = :rootFolderId")
-    fun observeLastSyncedAt(rootFolderId: String): Flow<Long?>
+    @Query("SELECT * FROM reports WHERE id = :id")
+    suspend fun find(id: String): IncomingIntelligenceEntity?
 
     @Insert
-    suspend fun insertAll(documents: List<IncomingIntelligenceEntity>)
+    suspend fun insert(report: IncomingIntelligenceEntity)
 
-    @Upsert
-    suspend fun upsertSyncState(syncState: IncomingIntelligenceSyncStateEntity)
+    @Query("UPDATE reports SET markdown = :markdown, title = :title, updatedAt = :now WHERE id = :id")
+    suspend fun edit(id: String, markdown: String, title: String, now: Long): Int
 
-    @Query("DELETE FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId")
-    suspend fun deleteForRoot(rootFolderId: String)
+    @Query("UPDATE reports SET isNew = 0 WHERE id = :id")
+    suspend fun markRead(id: String): Int
 
-    @Query(
-        "UPDATE incoming_intelligence_documents SET is_new = 0 " +
-            "WHERE root_folder_id = :rootFolderId AND drive_file_id = :driveFileId",
-    )
-    suspend fun markOpened(rootFolderId: String, driveFileId: String)
+    @Query("UPDATE reports SET isFavorite = NOT isFavorite WHERE id = :id")
+    suspend fun toggleFavorite(id: String): Int
 
-    @Query("""
-        UPDATE incoming_personal_documents SET
-            title = (SELECT title FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId AND drive_file_id = incoming_personal_documents.drive_file_id),
-            modified_at = (SELECT modified_at FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId AND drive_file_id = incoming_personal_documents.drive_file_id),
-            relative_path = (SELECT relative_path FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId AND drive_file_id = incoming_personal_documents.drive_file_id),
-            web_url = (SELECT web_url FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId AND drive_file_id = incoming_personal_documents.drive_file_id)
-        WHERE drive_file_id IN (SELECT drive_file_id FROM incoming_intelligence_documents WHERE root_folder_id = :rootFolderId)
-    """)
-    suspend fun refreshPersonalSnapshots(rootFolderId: String)
+    @Query("UPDATE reports SET memo = :memo WHERE id = :id")
+    suspend fun saveMemo(id: String, memo: String): Int
 
-    @Transaction
-    suspend fun replaceForRoot(
-        rootFolderId: String,
-        documents: List<IncomingIntelligenceEntity>,
-        syncedAt: Long,
-    ) {
-        deleteForRoot(rootFolderId)
-        if (documents.isNotEmpty()) insertAll(documents)
-        refreshPersonalSnapshots(rootFolderId)
-        upsertSyncState(IncomingIntelligenceSyncStateEntity(rootFolderId, syncedAt))
-    }
+    @Query("DELETE FROM reports WHERE id = :id")
+    suspend fun delete(id: String): Int
 }

@@ -1,8 +1,8 @@
 package jp.hotdrop.orion.ui.incoming
 
 import androidx.lifecycle.SavedStateHandle
-import jp.hotdrop.orion.data.FakeIncomingPersonalDao
-import jp.hotdrop.orion.data.IncomingPersonalRepository
+import jp.hotdrop.orion.data.FakeReportDao
+import jp.hotdrop.orion.data.IncomingIntelligenceRepository
 import jp.hotdrop.orion.navigation.OrionDestination
 import jp.hotdrop.orion.ui.incoming.memo.IncomingMemoViewModel
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +21,8 @@ class IncomingMemoViewModelTest {
     @After fun teardown() { Dispatchers.resetMain() }
 
     @Test fun saveFailureRetainsInput_andRetryPersistsAndCloses() = runTest(dispatcher) {
-        val dao = FakeIncomingPersonalDao()
-        val vm = IncomingMemoViewModel(IncomingPersonalRepository(dao), handle())
+        val dao = FakeReportDao()
+        val vm = IncomingMemoViewModel(IncomingIntelligenceRepository(dao), handle())
         runCurrent()
         vm.changeMemo("important")
         dao.failSave = true
@@ -39,9 +39,9 @@ class IncomingMemoViewModelTest {
     }
 
     @Test fun dirtyBackRequiresConfirmation_andDraftRestoresWithoutSaving() = runTest(dispatcher) {
-        val dao = FakeIncomingPersonalDao()
+        val dao = FakeReportDao()
         val savedState = handle()
-        val repository = IncomingPersonalRepository(dao)
+        val repository = IncomingIntelligenceRepository(dao)
         val vm = IncomingMemoViewModel(repository, savedState)
         runCurrent()
         vm.changeMemo("draft")

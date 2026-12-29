@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import jp.hotdrop.orion.data.IncomingPersonalRepository
+import jp.hotdrop.orion.data.IncomingIntelligenceRepository
 import jp.hotdrop.orion.navigation.OrionDestination
 import jp.hotdrop.orion.ui.incoming.memo.uistate.IncomingMemoUiState
 import kotlinx.coroutines.CancellationException
@@ -15,12 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.logging.Level
-import java.util.logging.Logger
 
 @HiltViewModel
 class IncomingMemoViewModel @Inject constructor(
-    private val repository: IncomingPersonalRepository,
+    private val repository: IncomingIntelligenceRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val documentId: String = checkNotNull(savedStateHandle[OrionDestination.INCOMING_DOCUMENT_ID])
@@ -38,7 +36,7 @@ class IncomingMemoViewModel @Inject constructor(
         state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
-                val document = repository.prepareMemo(documentId)
+                val document = repository.find(documentId)
                 if (document == null) {
                     state.update { it.copy(isLoading = false, error = "資料が見つかりません。") }
                 } else {
@@ -56,7 +54,7 @@ class IncomingMemoViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                reportFailure("メモを読み込めませんでした。再試行してください。error:${error.message}")
+                reportFailure("メモを読み込めませんでした。再試行してください。")
                 state.update { it.copy(isLoading = false) }
             }
         }
@@ -79,7 +77,7 @@ class IncomingMemoViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                reportFailure("メモを保存できませんでした。再試行してください。error:${error.message}")
+                reportFailure("メモを保存できませんでした。再試行してください。")
             } finally {
                 state.update { it.copy(isSaving = false) }
             }

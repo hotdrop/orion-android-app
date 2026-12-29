@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,20 +27,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.hotdrop.orion.ui.theme.OrionCyan
-import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionTextMuted
-import jp.hotdrop.orion.ui.theme.OrionTheme
 
 @Composable
 fun IncomingIntelligenceHeader(
-    lastSyncedAtLabel: String?,
-    isSyncing: Boolean,
-    syncEnabled: Boolean,
-    onSync: () -> Unit,
+    lastImported: String?,
+    count: Int,
+    unread: Int,
+    onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -53,63 +49,46 @@ fun IncomingIntelligenceHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "SIGNAL ACQUISITION GRID",
+                text = "$count REPORTS  /  $unread NEW",
                 color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "LAST ${lastSyncedAtLabel ?: "--"}",
+                text = "LAST IMPORT ${lastImported ?: "--"}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = OrionTextMuted
             )
         }
-        IncomingSyncReactor(
-            isSyncing = isSyncing,
-            enabled = syncEnabled,
-            onClick = onSync,
-        )
+        ImportReactor(onClick = onImport)
     }
 }
 
 @Composable
-private fun IncomingSyncReactor(
-    isSyncing: Boolean,
-    enabled: Boolean,
+private fun ImportReactor(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val signalColor = if (enabled || isSyncing) OrionCyan else OrionCyanMuted
 
     Box(
         modifier = modifier
             .size(76.dp)
             .clip(CircleShape)
             .clickable(
-                enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = "Incoming Intelligenceを同期" },
+            .semantics { contentDescription = "Markdownを取り込む" },
         contentAlignment = Alignment.Center,
     ) {
-        SyncReactorRings(
-            color = signalColor,
-            active = enabled || isSyncing,
+        ImportReactorRings(
+            color = OrionCyan,
             modifier = Modifier.fillMaxSize(),
         )
-        if (isSyncing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(52.dp),
-                color = OrionCyan,
-                trackColor = Color.Transparent,
-                strokeWidth = 2.dp,
-            )
-        }
         Text(
-            text = "SYNC",
-            color = signalColor,
+            text = "IMPORT",
+            color = OrionCyan,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
@@ -118,16 +97,15 @@ private fun IncomingSyncReactor(
 }
 
 @Composable
-private fun SyncReactorRings(
+private fun ImportReactorRings(
     color: Color,
-    active: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val outerRadius = size.minDimension / 2f - 1.dp.toPx()
         val innerRadius = outerRadius * 0.64f
-        val alpha = if (active) 0.9f else 0.38f
+        val alpha = 0.9f
 
         drawCircle(
             color = color.copy(alpha = alpha * 0.28f),
@@ -164,45 +142,6 @@ private fun SyncReactorRings(
             start = Offset(center.x, size.height - tickInset),
             end = Offset(center.x, size.height - tickInset - tickLength),
             strokeWidth = 1.dp.toPx(),
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun IncomingIntelligenceHeaderReadyPreview() {
-    OrionTheme {
-        IncomingIntelligenceHeader(
-            lastSyncedAtLabel = "08/01 09:45",
-            isSyncing = false,
-            syncEnabled = true,
-            onSync = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun IncomingIntelligenceHeaderSyncingPreview() {
-    OrionTheme {
-        IncomingIntelligenceHeader(
-            lastSyncedAtLabel = "08/01 09:45",
-            isSyncing = true,
-            syncEnabled = false,
-            onSync = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun IncomingIntelligenceHeaderDisabledPreview() {
-    OrionTheme {
-        IncomingIntelligenceHeader(
-            lastSyncedAtLabel = null,
-            isSyncing = false,
-            syncEnabled = false,
-            onSync = {},
         )
     }
 }
