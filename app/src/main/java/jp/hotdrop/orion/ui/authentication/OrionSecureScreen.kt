@@ -508,6 +508,42 @@ private fun AuthenticationErrorPreview() {
 
 @Preview(showBackground = true)
 @Composable
+private fun AuthenticationSettingsRequiredPreview() {
+    OrionTheme {
+        AuthenticationGate(
+            uiState = AuthenticationUiState.Error(
+                title = "SECURITY PROFILE REQUIRED",
+                message = "生体認証または画面ロックを端末に設定してください。",
+                recoveryAction = AuthenticationRecoveryAction.OpenSecuritySettings,
+            ),
+            onAuthenticationRequested = {},
+            onUnlockAnimationFinished = {},
+            onOpenSecuritySettings = {},
+            onClose = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AuthenticationSettingsUnavailablePreview() {
+    OrionTheme {
+        AuthenticationGate(
+            uiState = AuthenticationUiState.Error(
+                title = "SETTINGS UNAVAILABLE",
+                message = "設定を開けません。端末の「設定」で画面ロックを設定し、認証を再試行してください。",
+                recoveryAction = AuthenticationRecoveryAction.Retry,
+            ),
+            onAuthenticationRequested = {},
+            onUnlockAnimationFinished = {},
+            onOpenSecuritySettings = {},
+            onClose = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
 private fun AuthenticationGrantedPreview() {
     OrionTheme {
         AuthenticationGate(

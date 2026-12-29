@@ -22,6 +22,7 @@
 
 ## スキル利用
 
+- Intent、PendingIntent、外部アプリ連携、コンポーネントの公開設定を追加・変更する場合、またはこれらのセキュリティレビューを行う場合は `.agents/skills/android-intent-security/SKILL.md` を読む。
 - 新規画面構成、Activity・Composableの責務分割、Navigation、状態管理、パッケージ構成、データ境界、Room、Google Drive連携、DI、モジュール構成を扱う場合は `.agents/skills/android-app-architecture/SKILL.md` を読む。
 - Compose UI、テーマ、Canvas、アニメーション、サウンド、触覚、アクセシビリティ、描画性能を扱う場合は `.agents/skills/orion-ui-experience/SKILL.md` を読む。
 - Androidのコードやビルド設定を変更する場合は `.agents/skills/android-quality-gates/SKILL.md` を読み、リスクに合う検証を行う。

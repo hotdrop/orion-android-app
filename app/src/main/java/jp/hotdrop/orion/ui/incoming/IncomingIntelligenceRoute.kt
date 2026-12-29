@@ -12,6 +12,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.core.net.toUri
 import jp.hotdrop.orion.ui.drive.GoogleDriveAuthorizationResult
 import jp.hotdrop.orion.ui.drive.rememberGoogleDriveAuthorization
+import java.net.URI
+import java.net.URISyntaxException
 
 @Composable
 fun IncomingIntelligenceRoute(
@@ -55,11 +57,28 @@ fun IncomingIntelligenceRoute(
     )
 }
 
-private fun openExternalDocument(context: Context, url: String): Boolean = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-    true
-} catch (_: ActivityNotFoundException) {
-    false
-} catch (_: SecurityException) {
-    false
+/** 保存済みのURLも起動前に検証し、ユーザー情報やポートを含まないDriveとDocsのHTTPSリンクに限定する。 */
+internal fun isAllowedDocumentUrl(url: String): Boolean {
+    val uri = try {
+        URI(url)
+    } catch (_: URISyntaxException) {
+        return false
+    }
+    return uri.scheme == "https" && when (uri.rawAuthority?.lowercase()) {
+        "drive.google.com", "docs.google.com" -> true
+        else -> false
+    }
+}
+
+private fun openExternalDocument(context: Context, url: String): Boolean {
+    if (!isAllowedDocumentUrl(url)) return false
+
+    return try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 }

@@ -60,6 +60,15 @@ class AuthenticationViewModel @Inject constructor() : ViewModel() {
         }
     }
 
+    /** 手動で画面ロックを設定して戻った後も、解除には端末認証を必要とする。 */
+    fun onSecuritySettingsOpenFailed() {
+        mutableUiState.value = AuthenticationUiState.Error(
+            title = "SETTINGS UNAVAILABLE",
+            message = "設定を開けません。端末の「設定」で画面ロックを設定し、認証を再試行してください。",
+            recoveryAction = AuthenticationRecoveryAction.Retry,
+        )
+    }
+
     fun completeUnlockAnimation() {
         if (mutableUiState.value == AuthenticationUiState.AccessGranted) {
             mutableUiState.value = AuthenticationUiState.Unlocked
