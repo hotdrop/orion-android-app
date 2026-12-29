@@ -1,7 +1,6 @@
 package jp.hotdrop.orion.ui.incoming
 
-import jp.hotdrop.orion.ui.incoming.intelligence.IncomingIntelligenceStatusTone
-import jp.hotdrop.orion.ui.incoming.intelligence.toStatusPresentation
+import jp.hotdrop.orion.ui.incoming.uistate.IncomingIntelligenceStatusToneEnum
 import jp.hotdrop.orion.ui.incoming.uistate.IncomingIntelligenceUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,10 +13,10 @@ class IncomingIntelligenceStatusPresentationTest {
             isSyncing = true,
             isOffline = true,
             errorMessage = "error",
-        ).toStatusPresentation()
+        ).toStatusUiState()
 
         assertEquals("UPLINK STANDBY", status?.code)
-        assertEquals(IncomingIntelligenceStatusTone.Warning, status?.tone)
+        assertEquals(IncomingIntelligenceStatusToneEnum.Warning, status?.tone)
     }
 
     @Test
@@ -27,10 +26,10 @@ class IncomingIntelligenceStatusPresentationTest {
             isSyncing = true,
             isOffline = true,
             errorMessage = "error",
-        ).toStatusPresentation()
+        ).toStatusUiState()
 
         assertEquals("UPLINK RECEIVING", status?.code)
-        assertEquals(IncomingIntelligenceStatusTone.Normal, status?.tone)
+        assertEquals(IncomingIntelligenceStatusToneEnum.Normal, status?.tone)
     }
 
     @Test
@@ -39,11 +38,11 @@ class IncomingIntelligenceStatusPresentationTest {
             isDriveConfigured = true,
             isOffline = true,
             errorMessage = "認証エラー",
-        ).toStatusPresentation()
+        ).toStatusUiState()
 
         assertEquals("UPLINK ERROR", status?.code)
         assertEquals("認証エラー", status?.description)
-        assertEquals(IncomingIntelligenceStatusTone.Error, status?.tone)
+        assertEquals(IncomingIntelligenceStatusToneEnum.Error, status?.tone)
     }
 
     @Test
@@ -51,17 +50,17 @@ class IncomingIntelligenceStatusPresentationTest {
         val status = IncomingIntelligenceUiState(
             isDriveConfigured = true,
             isOffline = true,
-        ).toStatusPresentation()
+        ).toStatusUiState()
 
         assertEquals("UPLINK OFFLINE CACHE", status?.code)
-        assertEquals(IncomingIntelligenceStatusTone.Warning, status?.tone)
+        assertEquals(IncomingIntelligenceStatusToneEnum.Warning, status?.tone)
     }
 
     @Test
     fun connectedIdle_hasNoPersistentStatus() {
         val status = IncomingIntelligenceUiState(
             isDriveConfigured = true,
-        ).toStatusPresentation()
+        ).toStatusUiState()
 
         assertNull(status)
     }

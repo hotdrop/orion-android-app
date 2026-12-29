@@ -320,6 +320,23 @@ private fun IncomingIntelligenceErrorPreview() {
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+private fun IncomingIntelligenceOpenFailurePreview() {
+    OrionTheme {
+        IncomingIntelligenceScreen(
+            uiState = IncomingIntelligenceUiState(
+                isDriveConfigured = true,
+                documents = PreviewDocuments,
+                actionErrorMessage = "資料を開けませんでした。対応アプリやURLを確認してください。",
+            ),
+            onSync = {},
+            onOpenSettings = {},
+            onOpenDocument = {},
+        )
+    }
+}
+
 private val PreviewDocuments = listOf(
     IncomingIntelligenceDocument(
         id = "compose-performance",

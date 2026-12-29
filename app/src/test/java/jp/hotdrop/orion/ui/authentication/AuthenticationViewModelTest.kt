@@ -1,5 +1,8 @@
 package jp.hotdrop.orion.ui.authentication
 
+import jp.hotdrop.orion.ui.authentication.uistate.AuthenticationRecoveryAction
+import jp.hotdrop.orion.ui.authentication.uistate.AuthenticationUiState
+import jp.hotdrop.orion.ui.authentication.uistate.BiometricAuthenticationResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,6 +81,21 @@ class AuthenticationViewModelTest {
 
         val state = viewModel.uiState.value as AuthenticationUiState.Error
         assertEquals(AuthenticationRecoveryAction.OpenSecuritySettings, state.recoveryAction)
+    }
+
+    @Test
+    fun unavailableSecuritySettings_keepsSessionLockedAndAllowsRetry() {
+        val viewModel = launchedViewModel()
+        viewModel.requestAuthentication()
+        viewModel.onAuthenticationResult(BiometricAuthenticationResult.DeviceSecurityRequired)
+
+        viewModel.onSecuritySettingsOpenFailed()
+        viewModel.completeUnlockAnimation()
+
+        val state = viewModel.uiState.value as AuthenticationUiState.Error
+        assertEquals(AuthenticationRecoveryAction.Retry, state.recoveryAction)
+        assertTrue(viewModel.requestAuthentication())
+        assertEquals(AuthenticationUiState.Authenticating(), viewModel.uiState.value)
     }
 
     @Test

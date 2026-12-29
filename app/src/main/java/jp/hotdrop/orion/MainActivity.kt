@@ -1,5 +1,6 @@
 package jp.hotdrop.orion
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -44,14 +45,23 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     onUnlockAnimationFinished = authenticationViewModel::completeUnlockAnimation,
-                    onOpenSecuritySettings = {
-                        startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-                    },
+                    onOpenSecuritySettings = ::openSecuritySettings,
                     onClose = ::finish,
                 ) {
                     OrionRoot()
                 }
             }
+        }
+    }
+
+    /** 端末で設定画面を起動できない場合も認証画面に留め、手動設定へ案内する。 */
+    private fun openSecuritySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            authenticationViewModel.onSecuritySettingsOpenFailed()
+        } catch (_: SecurityException) {
+            authenticationViewModel.onSecuritySettingsOpenFailed()
         }
     }
 }
