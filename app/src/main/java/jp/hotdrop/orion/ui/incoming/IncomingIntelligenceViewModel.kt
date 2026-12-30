@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 一覧と絞り込みを保持し、最終登録日時は編集日時と区別する。 */
+/**
+ * 一覧と絞り込みを保持し、最終登録日時は編集日時と区別する。
+ */
 @HiltViewModel
 class IncomingIntelligenceViewModel @Inject constructor(
     private val repository: IncomingIntelligenceRepository,
@@ -72,7 +74,7 @@ class IncomingIntelligenceViewModel @Inject constructor(
                 repository.toggleFavorite(id)
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 state.update { it.copy(error = "お気に入りを更新できませんでした。") }
             }
         }

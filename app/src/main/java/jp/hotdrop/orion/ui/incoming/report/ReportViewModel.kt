@@ -65,7 +65,7 @@ class ReportViewModel @Inject constructor(
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 state.update {
                     val message = if (it.loading) "本文を読み込めませんでした。" else "既読を保存できませんでした。"
                     it.copy(loading = false, error = message)
@@ -117,16 +117,18 @@ class ReportViewModel @Inject constructor(
         val source = state.value.source
         if (!state.value.editing || source.isBlank()) return
         write("保存できませんでした。入力を保持しています。") {
-            val (key, blocks) = repository.save(id = id, markdown = source)
-            handle[OrionDestination.INCOMING_DOCUMENT_ID] = key
+            val savedReport = repository.save(id = id, markdown = source)
+            handle[OrionDestination.INCOMING_DOCUMENT_ID] = savedReport.id
             handle["preview"] = true
-            id = key
+            id = savedReport.id
             original = source
-            state.value = ReportState(source = source, blocks = blocks)
+            state.value = ReportState(source = source, blocks = savedReport.blocks)
         }
     }
 
-    /** 書き込みを直列化し、失敗時は原文を残す。画面破棄によるキャンセルは通知しない。 */
+    /**
+     * 書き込みを直列化し、失敗時は原文を残す。画面破棄によるキャンセルは通知しない。
+     */
     private fun write(message: String, operation: suspend () -> Unit) {
         if (state.value.busy) return
         state.update { it.copy(busy = true, dialog = null, error = null) }
@@ -135,7 +137,7 @@ class ReportViewModel @Inject constructor(
                 operation()
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 state.update { it.copy(busy = false, error = message) }
             }
         }

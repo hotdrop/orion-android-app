@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.dp
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionError
 
-/** 入力欄だけをスクロールさせ、長文やキーボード表示中も保存操作を残す。 */
+/**
+ * 入力欄だけをスクロールさせ、長文やキーボード表示中も保存操作を残す。
+ */
 @Composable
 internal fun ReportScreen(
     state: ReportState,

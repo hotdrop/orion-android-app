@@ -38,6 +38,8 @@ fun AnalysisRoute(
         copied = copied,
         onCopy = { prompt ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            // Kotlin 2.5.0ではprimaryClipが読み取り専用として扱われる。
+            @Suppress("UsePropertyAccessSyntax")
             clipboard.setPrimaryClip(ClipData.newPlainText("ORION Focus Analysis", prompt))
             copied = true
         },

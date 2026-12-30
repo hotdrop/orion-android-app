@@ -10,10 +10,17 @@ import jp.hotdrop.orion.model.reportTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** プレビューは保存時に解析した内容を使い、長い原文の二重解析を避ける。 */
-data class SavedReport(val id: String, val blocks: List<ReportBlock>)
+/**
+ * プレビューは保存時に解析した内容を使い、長い原文の二重解析を避ける。
+ */
+data class SavedReport(
+    val id: String,
+    val blocks: List<ReportBlock>
+)
 
-/** 端末内のレポートを管理する。同名の再取り込みにも独立したIDを発行する。 */
+/**
+ * 端末内のレポートを管理する。同名の再取り込みにも独立したIDを発行する。
+ */
 class IncomingIntelligenceRepository @Inject constructor(
     private val dao: IncomingIntelligenceDao,
 ) {
@@ -23,7 +30,7 @@ class IncomingIntelligenceRepository @Inject constructor(
 
     /** 長文のタイトル抽出をUIスレッドから外し、原文の改行や空白はそのまま保存する。 */
     suspend fun save(id: String?, markdown: String): SavedReport {
-        val (title, blocks) = withContext(Dispatchers.Default) {
+        val [title, blocks] = withContext(Dispatchers.Default) {
             val parsed = parseReport(markdown)
             reportTitle(markdown, parsed) to parsed
         }

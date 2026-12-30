@@ -1,6 +1,7 @@
 package jp.hotdrop.orion.data.llm
 
 import java.io.File
+import java.io.FileDescriptor
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
@@ -18,8 +19,9 @@ data class ModelInfo(
  * プロバイダが返す名前やパスでコピー先を決めない。
  */
 internal class LlmModelRepository(
-    private val root: File,
+    root: File,
     val cache: File,
+    private val allocateBytes: (FileDescriptor, Long) -> Unit,
 ) {
     private val current = root.resolve("current")
     private val previous = root.resolve("previous")
@@ -60,13 +62,19 @@ internal class LlmModelRepository(
         recover()
         check(staging.mkdirs()) { "作業領域を作成できません。" }
         try {
-            if (size != null && size > staging.usableSpace) {
-                throw IOException("空き容量が不足しています。")
-            }
             val candidate = staging.resolve(MODEL)
             val buffer = ByteArray(1024 * 1024)
             var total = 0L
             candidate.outputStream().use { output ->
+                // 事前確保でファイル長が変わるため、コピー完了は実際に読み取ったバイト数で判定する。
+                if (size != null && size > 0) {
+                    currentCoroutineContext().ensureActive()
+                    try {
+                        allocateBytes(output.fd, size)
+                    } catch (failure: IOException) {
+                        throw IOException("モデルの保存領域を確保できません。空き容量を確認してください。", failure)
+                    }
+                }
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val count = source.read(buffer)

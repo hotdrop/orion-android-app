@@ -127,15 +127,17 @@ private fun ReportTable(rows: List<List<String>>, onLink: (String) -> Unit) {
 }
 
 private val inlineToken = Regex(
-    """`([^`]+)`|!?\[([^\[\]]*)\]\(([^\s()]+(?:\([^()]*\)[^\s()]*)?)\)|\*\*([^*]+)\*\*|\*([^*]+)\*""",
+    """`([^`]+)`|!?\[([^\[\]]*)]\(([^\s()]+(?:\([^()]*\)[^\s()]*)?)\)|\*\*([^*]+)\*\*|\*([^*]+)\*""",
 )
 
-/** リンクは明示的なタップだけを処理し、不正なURLは原文で表示する。 */
+/**
+ * リンクは明示的なタップだけを処理し、不正なURLは原文で表示する。
+ */
 internal fun inlineText(source: String, onLink: (String) -> Unit) = buildAnnotatedString {
     var start = 0
     for (match in inlineToken.findAll(source)) {
         append(source.substring(start, match.range.first))
-        val (code, label, url, bold, italic) = match.destructured
+        val [code, label, url, bold, italic] = match.destructured
         when {
             code.isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = OrionAmber)) {
                 append(code)

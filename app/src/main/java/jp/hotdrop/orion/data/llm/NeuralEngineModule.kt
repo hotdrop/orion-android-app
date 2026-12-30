@@ -1,6 +1,7 @@
 package jp.hotdrop.orion.data.llm
 
 import android.content.Context
+import android.os.storage.StorageManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -19,6 +20,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /** SYSTEMの初回利用までモデル領域の復旧もSDK初期化も行わない。 */
 @Module
@@ -27,10 +29,12 @@ object NeuralEngineModule {
     @Provides
     @Singleton
     fun provideRepository(@ApplicationContext context: Context): LocalLlmRepository {
+        val storage = checkNotNull(context.getSystemService(StorageManager::class.java))
         val repository = DefaultLocalLlmRepository(
             files = LlmModelRepository(
                 root = context.noBackupFilesDir.resolve("llm"),
                 cache = context.cacheDir.resolve("llm"),
+                allocateBytes = storage::allocateBytes,
             ),
             source = AndroidModelSource(context.contentResolver),
             engine = LiteRtEngine(),
@@ -58,7 +62,7 @@ private class BackgroundRelease(
 
     override fun onStop(owner: LifecycleOwner) {
         pending = scope.launch {
-            delay(60_000)
+            delay(60_000.milliseconds)
             val idle = repository.state.first { !it.busy }
             if (idle.phase == EnginePhase.ONLINE) {
                 runEngineCommand { repository.unload() }

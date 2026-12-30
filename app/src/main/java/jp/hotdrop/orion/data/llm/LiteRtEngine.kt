@@ -8,7 +8,6 @@ import com.google.ai.edge.litertlm.EngineConfig
 import java.io.File
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
 
 /** CPUでの短文診断に限定し、生成チャンク数をトークン数として扱わない。 */
 internal class LiteRtEngine : InferenceEngine {
@@ -44,7 +43,7 @@ internal class LiteRtEngine : InferenceEngine {
             val output = StringBuilder()
             var first: Long? = null
             try {
-                conversation.sendMessageAsync(prompt).collect { message ->
+                conversation.sendMessageStream(prompt).collect { message ->
                     val chunk = message.toString()
                     if (chunk.isNotBlank() && first == null) first = start.elapsedNow().inWholeMilliseconds
                     output.append(chunk)

@@ -13,7 +13,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jp.hotdrop.orion.model.isReportLink
 
-/** RETURNとシステムバックで共通の破棄判定を通す。 */
+/**
+ * RETURNとシステムバックで共通の破棄判定を通す。
+ */
 @Composable
 fun ReportRoute(
     onClose: () -> Unit,

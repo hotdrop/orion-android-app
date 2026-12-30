@@ -20,7 +20,18 @@ class LlmModelRepositoryTest {
     val folder = TemporaryFolder()
 
     private val root by lazy { folder.newFolder("llm") }
-    private val files by lazy { LlmModelRepository(root, folder.newFolder("cache")) }
+    private val allocations = mutableListOf<Long>()
+    private val files by lazy {
+        LlmModelRepository(
+            root = root,
+            cache = folder.newFolder("cache"),
+            allocateBytes = { descriptor, bytes ->
+                assertTrue(descriptor.valid())
+                allocations.add(bytes)
+                if (bytes == Long.MAX_VALUE) throw IOException("容量不足")
+            },
+        )
+    }
 
     private suspend fun install(
         text: String,
@@ -55,11 +66,22 @@ class LlmModelRepositoryTest {
     }
 
     @Test
+    fun reservesSpaceOnlyForKnownSizesAndPreservesModelOnAllocationFailure() = runBlocking {
+        install("old")
+        assertTrue(allocations.isEmpty())
+        install("new", size = 3L)
+        assertEquals(listOf(3L), allocations)
+        val failure = runCatching { install("large", size = Long.MAX_VALUE) }.exceptionOrNull()
+        assertTrue(failure is IOException)
+        assertEquals("new", files.model.readText())
+        assertFalse(root.resolve("staging").exists())
+    }
+
+    @Test
     fun invalidOrIncompleteInputPreservesPreviousModel() = runBlocking {
         install("old")
         assertTrue(runCatching { install("invalid") { error("invalid") } }.isFailure)
         assertTrue(runCatching { install("short", 100) }.isFailure)
-        assertTrue(runCatching { install("large", Long.MAX_VALUE) }.exceptionOrNull() is IOException)
         assertTrue(runCatching { install("") }.isFailure)
         assertEquals("old", files.model.readText())
         assertEquals(listOf("current"), root.list()?.toList())

@@ -2,6 +2,7 @@
   <dictionary name="project">
     <words>
       <w>RLCD</w>
+      <w>RLHF</w>
     </words>
   </dictionary>
 </component>

@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,7 +102,6 @@ fun RecordPanel(
 /**
  * 保存された表示名を維持し、幅に応じて折り返してKeywordを並べる。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeywordLabels(keywords: List<String>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -213,7 +211,6 @@ fun RecordFields(
 /**
  * 候補を選択操作として表示する。正規化後に一致する選択済みの語は再選択させない。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeywordCandidates(
     candidates: List<String>,

@@ -130,7 +130,7 @@ fun extractKeywordCandidates(analysis: String, knownKeywords: List<String>): Lis
             candidates += match.range.first to headingOrEmphasis.trim()
         }
     // 大文字で表記される専門用語のフレーズはひとまとめに扱いますが、「and」などの一般的な語句で区切ります。
-    Regex("\\b[A-Z][A-Za-z0-9+.#-]*(?:[ ]+[A-Z0-9][A-Za-z0-9+.#-]*){0,2}\\b")
+    Regex("\\b[A-Z][A-Za-z0-9+.#-]*(?: +[A-Z0-9][A-Za-z0-9+.#-]*){0,2}\\b")
         .findAll(analysis)
         .filter { it.value.length >= 2 }
         .forEach { candidates += it.range.first to it.value }

@@ -40,9 +40,9 @@ import jp.hotdrop.orion.ui.theme.OrionTextMuted
 fun IncomingIntelligenceScreen(
     uiState: IncomingIntelligenceUiState,
     onImport: () -> Unit,
-    onRetry: () -> Unit = {},
-    onOpenDocument: (IncomingIntelligenceDocument) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDocument: (IncomingIntelligenceDocument) -> Unit,
+    onRetry: () -> Unit = {},
     onToggleFavorite: (String) -> Unit = {},
     onFavoritesOnlyChanged: (Boolean) -> Unit = {},
 ) {

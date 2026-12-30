@@ -60,17 +60,17 @@ internal fun OrionAppShell(
     val currentRoute = currentBackStackEntry?.destination?.route
     val isShowingSecondaryDestination = currentRoute != null && OrionTopLevelDestination.fromRoute(currentRoute) == null
     val currentTopLevelDestination = OrionTopLevelDestination.fromRoute(currentRoute) ?: selectedDestination
-    val currentTitle = when {
-        currentRoute == OrionDestination.IMPORT_ROUTE || currentRoute == OrionDestination.REPORT_ROUTE -> "REPORT"
-        currentRoute == OrionDestination.ANALYSIS_ROUTE -> "FOCUS ANALYSIS"
-        currentRoute == OrionDestination.RECORD_DETAIL_ROUTE -> {
+    val currentTitle = when (currentRoute) {
+        OrionDestination.IMPORT_ROUTE, OrionDestination.REPORT_ROUTE -> "REPORT"
+        OrionDestination.ANALYSIS_ROUTE -> "FOCUS ANALYSIS"
+        OrionDestination.RECORD_DETAIL_ROUTE -> {
             if (currentBackStackEntry?.arguments?.getString("kind") == "focus") {
                 "FOCUS"
             } else {
                 "SIGNAL"
             }
         }
-        currentRoute == OrionDestination.RECORD_EDIT_ROUTE -> when {
+        OrionDestination.RECORD_EDIT_ROUTE -> when {
             currentBackStackEntry?.arguments?.getString("kind") == "focus" -> "EDIT FOCUS"
             currentBackStackEntry?.arguments?.getLong("recordId") == 0L -> "NEW SIGNAL"
             else -> "EDIT SIGNAL"

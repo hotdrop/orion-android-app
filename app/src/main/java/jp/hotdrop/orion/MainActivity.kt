@@ -54,7 +54,9 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** 端末で設定画面を起動できない場合も認証画面に留め、手動設定へ案内する。 */
+    /**
+     * 端末で設定画面を起動できない場合も認証画面に留め、手動設定へ案内する。
+     */
     private fun openSecuritySettings() {
         try {
             startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))

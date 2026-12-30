@@ -56,8 +56,6 @@ fun OrionHeader(
             OrionSystemStatus(title, Modifier.weight(1f).padding(end = 8.dp))
             if (isShowingBackNavigation) {
                 OrionHeaderAction(
-                    label = "RETURN",
-                    accessibilityLabel = "前の画面へ戻る",
                     onClick = onBackClick,
                 )
             }
@@ -95,8 +93,6 @@ private fun OrionSystemStatus(
 
 @Composable
 private fun OrionHeaderAction(
-    label: String,
-    accessibilityLabel: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -104,12 +100,12 @@ private fun OrionHeaderAction(
             .heightIn(min = 48.dp)
             .border(1.dp, OrionCyan, CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = accessibilityLabel }
+            .semantics { contentDescription = "前の画面へ戻る" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "[ $label ]",
+            text = "[ RETURN ]",
             color = OrionCyan,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
