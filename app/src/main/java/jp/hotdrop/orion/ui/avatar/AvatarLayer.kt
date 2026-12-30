@@ -3,7 +3,6 @@ package jp.hotdrop.orion.ui.avatar
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
@@ -27,7 +26,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -39,19 +37,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarPosition
+import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.ui.theme.OrionTheme
 import kotlin.math.roundToInt
 
 /** SYSTEMのスクロールに追従する表示枠。座標は同じComposeルート内で共有する。 */
-internal class AvatarStage {
+internal class AvatarStage(val onEvent: (AvatarEvent) -> Unit) {
+    val touch = AvatarTouch(onEvent)
+    var unlocked by mutableStateOf(false)
     var frame by mutableStateOf<Rect?>(null)
     var mood by mutableStateOf(FusionMood.NORMAL)
     var active by mutableStateOf(true)
 }
 
 internal val LocalAvatarStage = staticCompositionLocalOf<AvatarStage?> { null }
-internal val AvatarClearance = 72.dp
+internal val AvatarDiameter = 112.dp
+private val AvatarMargin = 8.dp
+internal val AvatarClearance = AvatarDiameter + AvatarMargin * 2
 
 /** 認証後の球体を一つだけ描く。入力を受け取るのは通常表示の球体の範囲だけ。 */
 @Composable
@@ -78,6 +82,8 @@ internal fun AvatarLayer(
     var origin by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
     val window = LocalWindowInfo.current
+    val enabled = window.isWindowFocused && (!system || stage.active)
+    AvatarEffects(stage = stage, enabled = enabled)
     val windowBottom = window.containerSize.height - WindowInsets.systemBars.getBottom(density)
     BoxWithConstraints(
         modifier = modifier
@@ -88,9 +94,11 @@ internal fun AvatarLayer(
     ) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        val diameter = with(density) { 56.dp.toPx() }
-        val margin = with(density) { 8.dp.toPx() }
+        val margin = with(density) { AvatarMargin.toPx() }
         val footer = with(density) { if (report) 64.dp.toPx() else 0f }
+        val available = minOf(width, height - footer) - margin * 2
+        if (available <= 0f) return@BoxWithConstraints
+        val diameter = minOf(with(density) { AvatarDiameter.toPx() }, available)
         val travel = Offset(
             x = (width - diameter - margin * 2).coerceAtLeast(0f),
             y = (height - footer - diameter - margin * 2).coerceAtLeast(0f),
@@ -111,36 +119,37 @@ internal fun AvatarLayer(
         val landing = ((arrival.value - 0.3f) / 0.7f).coerceIn(0f, 1f)
         val location = lerp(lerp(center, resting, landing), destination, expansion)
         val pulse = 1f + 0.65f * (1f - landing)
-        val size = diameter * pulse * (1f - expansion) + (frame?.width ?: diameter) * expansion
-        val interactive = !system && expansion == 0f && arrival.value == 1f
+        val restingSize = (diameter * pulse).coerceAtMost(available)
+        val size = restingSize * (1f - expansion) + (frame?.width ?: diameter) * expansion
+        val interactive = enabled && !system && expansion == 0f && arrival.value == 1f
         val gestures = if (interactive) {
             Modifier
-                .pointerInput(travel, fullTravelY) {
-                    detectDragGestures(
-                        onDragStart = { drag = currentHome },
-                        onDragCancel = { drag = null },
-                        onDragEnd = {
-                            drag?.let {
-                                commit(
-                                    currentPosition.dropped(
-                                        left = it.x,
-                                        top = it.y,
-                                        travelX = travel.x,
-                                        travelY = if (travel.y > 0f) fullTravelY else 0f,
-                                    ),
-                                )
-                            }
-                            drag = null
-                        },
-                    ) { change, delta ->
-                        change.consume()
+                .avatarTouch(
+                    touch = stage.touch,
+                    travel = travel,
+                    fullTravelY = fullTravelY,
+                    onMove = { delta ->
                         val next = (drag ?: currentHome) + delta
                         drag = Offset(
                             x = next.x.coerceIn(0f, travel.x),
                             y = next.y.coerceIn(0f, travel.y),
                         )
-                    }
-                }
+                    },
+                    onEnd = { dropped ->
+                        val end = drag
+                        if (dropped && end != null) {
+                            commit(
+                                currentPosition.dropped(
+                                    left = end.x,
+                                    top = end.y,
+                                    travelX = travel.x,
+                                    travelY = if (travel.y > 0f) fullTravelY else 0f,
+                                ),
+                            )
+                        }
+                        drag = null
+                    },
+                )
                 .semantics {
                     customActions = listOf(
                         CustomAccessibilityAction("左右を入れ替える") {
@@ -158,7 +167,8 @@ internal fun AvatarLayer(
         }
         FusionOrb(
             mood = stage.mood,
-            active = window.isWindowFocused && (!system || stage.active),
+            active = enabled,
+            touch = stage.touch,
             modifier = Modifier
                 .absoluteOffset {
                     IntOffset(
@@ -184,7 +194,7 @@ internal fun AvatarLayer(
 private fun MovedAvatarPreview() {
     OrionTheme {
         AvatarLayer(
-            stage = remember { AvatarStage().apply { mood = FusionMood.CURIOUS } },
+            stage = remember { AvatarStage {}.apply { mood = FusionMood.CURIOUS } },
             position = AvatarPosition(x = 0.15f, y = 0.4f),
             onDrop = {},
             system = false,

@@ -5,8 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import jp.hotdrop.orion.data.AvatarPositionStore
+import jp.hotdrop.orion.data.AvatarStore
+import jp.hotdrop.orion.model.AvatarEvent
+import jp.hotdrop.orion.model.AvatarMood
 import jp.hotdrop.orion.model.AvatarPosition
+import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,21 +19,34 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class OrionViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val positionStore: AvatarPositionStore,
+    private val avatarStore: AvatarStore,
 ) : ViewModel() {
     private val position = MutableStateFlow<AvatarPosition?>(null)
     val avatarPosition = position.asStateFlow()
 
+    private val mood = MutableStateFlow(AvatarMood(FusionMood.NORMAL, System.currentTimeMillis()))
+    val avatarMood = mood.asStateFlow()
+
     init {
         viewModelScope.launch {
-            position.value = positionStore.read()
+            mood.value = avatarStore.readMood()
+            react(AvatarEvent.Resume)
+            position.value = avatarStore.read()
         }
+    }
+
+    /** 認証後の前面イベントを順に適用し、変化したときだけ保存する。 */
+    fun react(event: AvatarEvent) {
+        val next = mood.value.react(event, System.currentTimeMillis())
+        if (next == mood.value) return
+        mood.value = next
+        avatarStore.saveMood(next)
     }
 
     /** 共有位置の変更は操作確定時に限り、表示領域の変化は保存しない。 */
     fun moveAvatar(value: AvatarPosition) {
         position.value = value
-        positionStore.save(value)
+        avatarStore.save(value)
     }
 
     val selectedDestination: StateFlow<OrionTopLevelDestination> =

@@ -1,5 +1,6 @@
 package jp.hotdrop.orion.ui.avatar
 
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +40,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import jp.hotdrop.orion.model.AvatarEvent
+import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionDeepNavy
@@ -80,8 +84,13 @@ internal fun FusionPanel(active: Boolean) {
         } else {
             // スクロールする枠だけを配置し、実際の描画は通常画面と同じ球体に任せる。
             SideEffect { stage.active = active }
+            val input = if (stage.unlocked && active && LocalWindowInfo.current.isWindowFocused) {
+                Modifier.avatarTouch(stage.touch)
+            } else {
+                Modifier
+            }
             Spacer(
-                modifier = orb.onGloballyPositioned {
+                modifier = orb.then(input).onGloballyPositioned {
                     stage.frame = Rect(it.positionInRoot(), it.size.toSize())
                 },
             )
@@ -92,7 +101,7 @@ internal fun FusionPanel(active: Boolean) {
                 if (stage == null) {
                     previewMood = it
                 } else {
-                    stage.mood = it
+                    stage.onEvent(AvatarEvent.Select(it))
                 }
             },
         )
@@ -145,6 +154,8 @@ internal fun FusionOrb(
     active: Boolean,
     modifier: Modifier = Modifier,
     previewProgress: Float = 1f,
+    touch: AvatarTouch? = null,
+    previewGesture: Gesture = Gesture.STILL,
 ) {
     val renderer = remember { FusionRenderer() }
     val owner = LocalLifecycleOwner.current
@@ -173,6 +184,12 @@ internal fun FusionOrb(
     ) {
         // 時刻の読み取りを描画に限定し、モデル管理画面の再構成を避ける。
         drawIntoCanvas { canvas ->
+            val gesture = touch?.gesture ?: previewGesture
+            val elapsed = when {
+                touch == null -> if (gesture == Gesture.HOLD) 1_050L else 320L
+                !running -> if (gesture == Gesture.HOLD) 800L else 320L
+                else -> SystemClock.uptimeMillis() - touch.started
+            }
             renderer.draw(
                 canvas = canvas.nativeCanvas,
                 width = size.width,
@@ -180,6 +197,8 @@ internal fun FusionOrb(
                 mood = mood,
                 time = time,
                 fixedProgress = if (running) null else previewProgress,
+                gesture = gesture,
+                elapsed = elapsed,
             )
         }
     }
@@ -195,7 +214,7 @@ internal class FusionPreviews : PreviewParameterProvider<Float> {
 private fun FusionGridPreview(@PreviewParameter(FusionPreviews::class) progress: Float) {
     OrionTheme {
         Column(Modifier.background(OrionDeepNavy)) {
-            for (diameter in listOf(140.dp, 56.dp)) {
+            for (diameter in listOf(140.dp, AvatarDiameter)) {
                 for (group in FusionMood.entries.chunked(3)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         for (mood in group) {
@@ -218,5 +237,27 @@ private fun FusionGridPreview(@PreviewParameter(FusionPreviews::class) progress:
 private fun FusionPanelPreview() {
     OrionTheme {
         FusionPanel(active = false)
+    }
+}
+
+/** 共鳴中と完了時、タップや自発的な反応を同じサイズで見比べる。 */
+@Preview(showBackground = true, backgroundColor = 0xFF030812, widthDp = 360)
+@Composable
+private fun FusionTouchPreview() {
+    OrionTheme {
+        Column {
+            for (row in Gesture.entries.chunked(3)) {
+                Row {
+                    for (gesture in row) {
+                        FusionOrb(
+                            mood = if (gesture == Gesture.HOLD) FusionMood.UNEASY else FusionMood.CALM,
+                            active = false,
+                            modifier = Modifier.size(120.dp),
+                            previewGesture = gesture,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

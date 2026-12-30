@@ -23,7 +23,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarPosition
+import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.navigation.OrionDestination
 import jp.hotdrop.orion.navigation.OrionNavHost
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
@@ -46,9 +48,12 @@ fun OrionRoot(
 ) {
     val selectedDestination by viewModel.selectedDestination.collectAsStateWithLifecycle()
 
+    val mood by viewModel.avatarMood.collectAsStateWithLifecycle()
     val position by viewModel.avatarPosition.collectAsStateWithLifecycle()
     OrionAppShell(
         avatarPosition = if (unlocked) position else null,
+        mood = mood.mood,
+        onEvent = viewModel::react,
         onAvatarDrop = viewModel::moveAvatar,
         selectedDestination = selectedDestination,
         onDestinationSelected = viewModel::selectDestination,
@@ -59,6 +64,8 @@ fun OrionRoot(
 @Composable
 internal fun OrionAppShell(
     avatarPosition: AvatarPosition?,
+    mood: FusionMood,
+    onEvent: (AvatarEvent) -> Unit,
     onAvatarDrop: (AvatarPosition) -> Unit,
     selectedDestination: OrionTopLevelDestination,
     onDestinationSelected: (OrionTopLevelDestination) -> Unit,
@@ -96,7 +103,11 @@ internal fun OrionAppShell(
     }
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
-    val stage = remember { AvatarStage() }
+    val stage = remember(onEvent) { AvatarStage(onEvent) }
+    SideEffect {
+        stage.mood = mood
+        stage.unlocked = avatarPosition != null
+    }
     var greeted by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -152,6 +163,8 @@ private fun OrionRootPreview() {
     OrionTheme {
         OrionAppShell(
             avatarPosition = AvatarPosition(),
+            mood = FusionMood.NORMAL,
+            onEvent = {},
             onAvatarDrop = {},
             selectedDestination = OrionTopLevelDestination.Incoming,
             onDestinationSelected = {},

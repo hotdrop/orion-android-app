@@ -8,19 +8,31 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
+import jp.hotdrop.orion.model.FusionMood
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 原画順の6表情。色は発光の基準色で、外円まで順に伝わる。 */
-internal enum class FusionMood(val label: String, val tint: Int) {
-    CALM("穏やか", 0xFF31F69A.toInt()),
-    NORMAL("通常", 0xFF35D8FF.toInt()),
-    EXCITED("上機嫌", 0xFF55AEFF.toInt()),
-    CURIOUS("好奇心", 0xFFBE71FF.toInt()),
-    UNEASY("不安", 0xFFFFBA32.toInt()),
-    DEPRESSED("消沈", 0xFFFF485F.toInt()),
-}
+internal val FusionMood.label: String
+    get() = when (this) {
+        FusionMood.CALM -> "穏やか"
+        FusionMood.NORMAL -> "通常"
+        FusionMood.EXCITED -> "上機嫌"
+        FusionMood.CURIOUS -> "好奇心"
+        FusionMood.UNEASY -> "不安"
+        FusionMood.DEPRESSED -> "消沈"
+    }
+
+/** 原画の発光色。核から外円まで順に伝わる。 */
+internal val FusionMood.tint: Int
+    get() = when (this) {
+        FusionMood.CALM -> 0xFF31F69A
+        FusionMood.NORMAL -> 0xFF35D8FF
+        FusionMood.EXCITED -> 0xFF55AEFF
+        FusionMood.CURIOUS -> 0xFFBE71FF
+        FusionMood.UNEASY -> 0xFFFFBA32
+        FusionMood.DEPRESSED -> 0xFFFF485F
+    }.toInt()
 
 private const val NAVY = 0xFF030812.toInt()
 private const val TURN = (2 * PI).toFloat()
@@ -102,6 +114,8 @@ internal class FusionRenderer {
         mood: FusionMood,
         time: Float,
         fixedProgress: Float?,
+        gesture: Gesture,
+        elapsed: Long,
     ) {
         pose(mood, time, fixedProgress)
         val radius = minOf(width, height) / 240f
@@ -119,28 +133,43 @@ internal class FusionRenderer {
         val breath = sin(phase)
         val drift = sin(time * 0.48f) * 7f
         val jitter = uneasy * (sin(9f * time) + sin(13f * time))
-        val x = curious * (32f + drift * 0.4f) + jitter
-        val y = 39f * low - 22f * curious + breath * 1.4f
+        val progress = (elapsed / 900f).coerceIn(0f, 1f)
+        val response = sin(progress * TURN / 2f).coerceAtLeast(0f)
+        val charge = if (gesture == Gesture.HOLD) smooth(elapsed.toFloat() / RESONANCE_MS) else 0f
+        val release = if (gesture == Gesture.RELEASE) 1f - smooth(progress) else 0f
+        val gathering = charge + release
+        val flurry = if (gesture == Gesture.FLURRY) response * sin(progress * TURN * 3f) else 0f
+        val reply = when (gesture) {
+            Gesture.TAP -> response
+            Gesture.FLURRY -> response * 1.4f
+            Gesture.IDLE -> response * 0.55f
+            else -> 0f
+        }
+        val beat = if (gesture == Gesture.HOLD) heartbeat(elapsed) else 0f
+        val x = curious * (32f + drift * 0.4f) + jitter + curious * reply * 7f
+        val y = 39f * low - 22f * curious + breath * 1.4f - reply * (3f + excited * 7f + low * 5f)
         val spread = 1f - low * 0.93f - calm * 0.91f - curious * 0.87f
-        val tilt = drift * spread - 32f * curious + jitter
-        val coreRadius = 32f + breath * (1f + calm) - 8f * low - 4f * curious
+        val tilt = (drift * spread - 32f * curious + jitter) * (1f - gathering) +
+            flurry * 26f + reply * (10f - calm * 8f - low * 6f - uneasy * 24f)
+        val coreRadius = 32f + breath * (1f + calm) - 8f * low - 4f * curious + beat * 4f + reply * 2f
         glow(
             canvas = canvas,
             x = x,
             y = y,
             radius = 105f,
             color = waveTint,
-            alpha = (56f + 13f * breath - 22f * low).toInt(),
+            alpha = (56f + 13f * breath - 22f * low + 96f * gathering + 30f * reply).toInt(),
         )
         for (front in 0..1) {
             for (axis in -1..1) {
-                val angle = tilt + axis * (56f + 5f * sin(time * 0.6f + axis)) * spread +
+                val orbitTilt = axis * (56f + 5f * sin(time * 0.6f + axis)) * spread +
                     uneasy * (if (axis == 0) -24f else 32f)
+                val angle = tilt + orbitTilt * (1f - gathering) + axis * flurry * 32f
                 orbit(
                     canvas = canvas,
                     angle = angle,
                     centerY = low * 40f + (1f - spread) * axis * 10f,
-                    a = 94f - 5f * axis * axis - low * 10f + excited * 3f,
+                    a = 94f - gathering * 14f - 5f * axis * axis - low * 10f + excited * 3f,
                     b = 24f + 5f * cos(time * 0.7f + axis) - 9f * low + uneasy * axis * 6f,
                     phase = time * (if (axis == 0) 0.36f else -0.23f) + axis,
                     front = front == 1,
@@ -148,6 +177,10 @@ internal class FusionRenderer {
                 )
             }
             if (front == 0) {
+                canvas.save()
+                canvas.translate(x * gathering, y * gathering)
+                val scale = 1f - gathering * 0.64f
+                canvas.scale(scale, scale)
                 waves.draw(
                     canvas = canvas,
                     weights = weights,
@@ -155,13 +188,15 @@ internal class FusionRenderer {
                     tint = waveTint,
                     small = small,
                 )
+                canvas.restore()
                 core(
                     canvas = canvas,
                     x = x,
                     y = y,
                     radius = coreRadius,
                     reflection = drift + breath * 2f,
-                    pulse = 1f + excited * 2.3f + breath * 0.16f - low * 0.35f,
+                    pulse = 1f + excited * 2.3f + breath * 0.16f - low * 0.35f +
+                        reply * (0.65f + calm) + beat + gathering * 1.1f,
                 )
             }
         }
@@ -171,7 +206,24 @@ internal class FusionRenderer {
             light = 0.83f + 0.09f * sin(phase - 0.8f) + 0.08f * excited - 0.25f * low,
             small = small,
         )
+        if (gesture == Gesture.HOLD || gesture == Gesture.RELEASE) {
+            paint.color = ColorUtils.blendARGB(coreTint, Color.WHITE, 0.45f)
+            paint.alpha = if (gesture == Gesture.HOLD) 240 else (release * 255).toInt()
+            paint.strokeWidth = if (small) 4f else 1.6f
+            val extent = 106f + if (gesture == Gesture.RELEASE) 10f * progress else 0f
+            val sweep = if (gesture == Gesture.HOLD) 360f * charge else 360f
+            canvas.drawArc(-extent, -extent, extent, extent, -90f, sweep, false, paint)
+        }
         canvas.restore()
+    }
+
+    /** 触覚と同じ時刻に核を明るくし、次の拍までに光を引く。 */
+    private fun heartbeat(elapsed: Long): Float {
+        for (beat in heartbeatTimes) {
+            val age = elapsed - beat
+            if (age in 0L..130L) return 1f - age / 130f
+        }
+        return 0f
     }
 
     /** 外円の切れ目を保ち、細い光の強弱だけを円周に沿って移す。 */

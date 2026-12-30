@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.graphics.ColorUtils
+import jp.hotdrop.orion.model.FusionMood
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
