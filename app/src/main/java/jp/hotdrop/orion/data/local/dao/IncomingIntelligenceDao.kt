@@ -7,10 +7,10 @@ import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceEntity
 import jp.hotdrop.orion.data.local.entity.ReportSummary
 import kotlinx.coroutines.flow.Flow
 
-/** 各操作で変更する列を限定し、別の画面で更新されたメモや既読状態を上書きしない。 */
+/** 各操作で変更する列を限定し、別の画面で更新されたお気に入りや既読状態を上書きしない。 */
 @Dao
 interface IncomingIntelligenceDao {
-    @Query("SELECT id, title, createdAt, updatedAt, isNew, isFavorite, memo FROM reports ORDER BY updatedAt DESC, rowid DESC")
+    @Query("SELECT id, title, createdAt, updatedAt, isNew, isFavorite FROM reports ORDER BY updatedAt DESC, rowid DESC")
     fun observe(): Flow<List<ReportSummary>>
 
     @Query("SELECT * FROM reports WHERE id = :id")
@@ -27,9 +27,6 @@ interface IncomingIntelligenceDao {
 
     @Query("UPDATE reports SET isFavorite = NOT isFavorite WHERE id = :id")
     suspend fun toggleFavorite(id: String): Int
-
-    @Query("UPDATE reports SET memo = :memo WHERE id = :id")
-    suspend fun saveMemo(id: String, memo: String): Int
 
     @Query("DELETE FROM reports WHERE id = :id")
     suspend fun delete(id: String): Int

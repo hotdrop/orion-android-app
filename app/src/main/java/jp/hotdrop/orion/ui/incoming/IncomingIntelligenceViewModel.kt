@@ -48,7 +48,6 @@ class IncomingIntelligenceViewModel @Inject constructor(
                             updatedAtLabel = format(row.updatedAt),
                             isNew = row.isNew,
                             isFavorite = row.isFavorite,
-                            memo = row.memo,
                         )
                     }
                     state.update {

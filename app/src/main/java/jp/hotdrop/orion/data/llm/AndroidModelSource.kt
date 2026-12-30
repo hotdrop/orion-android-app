@@ -14,8 +14,12 @@ internal fun interface ModelSource {
     )
 }
 
-/** 一時的な読み取り許可の間にストリームを閉じる。元URIを保存・削除しない。 */
-internal class AndroidModelSource(private val resolver: ContentResolver) : ModelSource {
+/**
+ * 一時的な読み取り許可の間にストリームを閉じる。元URIを保存・削除しない。
+ */
+internal class AndroidModelSource(
+    private val resolver: ContentResolver
+) : ModelSource {
     override suspend fun copyDocument(
         files: LlmModelRepository,
         uri: Uri,

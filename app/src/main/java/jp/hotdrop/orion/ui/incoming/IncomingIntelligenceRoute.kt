@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun IncomingIntelligenceRoute(
     onImport: () -> Unit,
     onRead: (String) -> Unit,
-    onEditMemo: (String) -> Unit,
     viewModel: IncomingIntelligenceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -21,7 +20,6 @@ fun IncomingIntelligenceRoute(
             onImport()
         },
         onOpenDocument = { onRead(it.id) },
-        onEditMemo = onEditMemo,
         onRetry = viewModel::observe,
         onToggleFavorite = viewModel::toggleFavorite,
         onFavoritesOnlyChanged = viewModel::filter,

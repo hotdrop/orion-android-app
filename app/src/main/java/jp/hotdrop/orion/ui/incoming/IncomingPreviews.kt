@@ -7,8 +7,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import jp.hotdrop.orion.model.IncomingIntelligenceDocument
 import jp.hotdrop.orion.model.parseReport
-import jp.hotdrop.orion.ui.incoming.memo.IncomingMemoScreen
-import jp.hotdrop.orion.ui.incoming.memo.uistate.IncomingMemoUiState
 import jp.hotdrop.orion.ui.incoming.report.ReportDialog
 import jp.hotdrop.orion.ui.incoming.report.ReportScreen
 import jp.hotdrop.orion.ui.incoming.report.ReportState
@@ -40,7 +38,7 @@ class IncomingPreviewStates : PreviewParameterProvider<IncomingIntelligenceUiSta
     private val list = empty.copy(
         documents = listOf(
             report,
-            report.copy(id = "2", isNew = false, isFavorite = true, memo = "描画時間を確認する。"),
+            report.copy(id = "2", isNew = false, isFavorite = true),
         ),
         lastImported = report.updatedAtLabel,
     )
@@ -74,17 +72,6 @@ class ReportPreviewStates : PreviewParameterProvider<ReportState> {
     )
 }
 
-class MemoPreviewStates : PreviewParameterProvider<IncomingMemoUiState> {
-    private val editor = IncomingMemoUiState(title = "Weekly", isLoading = false, canSave = true)
-    override val values = sequenceOf(
-        IncomingMemoUiState(),
-        editor,
-        editor.copy(canSave = false, error = "資料が見つかりません。"),
-        editor.copy(memo = "メモ", error = "保存できませんでした。"),
-        editor.copy(memo = "メモ", showDiscard = true),
-    )
-}
-
 @Preview
 @Composable
 private fun IncomingPreview(@PreviewParameter(IncomingPreviewStates::class) state: IncomingIntelligenceUiState) {
@@ -114,20 +101,5 @@ private fun ReportPreview(@PreviewParameter(ReportPreviewStates::class) state: R
                 onLink = {},
             )
         }
-    }
-}
-
-@Preview
-@Composable
-private fun MemoPreview(@PreviewParameter(MemoPreviewStates::class) state: IncomingMemoUiState) {
-    OrionTheme {
-        IncomingMemoScreen(
-            state = state,
-            onMemoChanged = {},
-            onSave = {},
-            onRetry = {},
-            onDismissDiscard = {},
-            onConfirmDiscard = {},
-        )
     }
 }

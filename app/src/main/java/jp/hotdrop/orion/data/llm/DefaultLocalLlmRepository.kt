@@ -174,7 +174,9 @@ internal class DefaultLocalLlmRepository(
     }
 }
 
-/** 診断画面ではRepositoryが公開するエラーを表示する。キャンセルは親へ伝播する。 */
+/**
+ * 診断画面ではRepositoryが公開するエラーを表示する。キャンセルは親へ伝播する。
+ */
 internal suspend fun runEngineCommand(block: suspend () -> Unit) {
     try {
         block()

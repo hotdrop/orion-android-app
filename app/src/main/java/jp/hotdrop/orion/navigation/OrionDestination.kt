@@ -19,9 +19,7 @@ enum class OrionTopLevelDestination(
 }
 
 object OrionDestination {
-    const val INCOMING_MEMO_ROUTE = "incoming/memo/{documentId}"
     const val INCOMING_DOCUMENT_ID = "documentId"
-    fun incomingMemoRoute(documentId: String): String = "incoming/memo/${Uri.encode(documentId)}"
 
     const val IMPORT_ROUTE = "incoming/import"
     const val REPORT_ROUTE = "incoming/report/{documentId}"

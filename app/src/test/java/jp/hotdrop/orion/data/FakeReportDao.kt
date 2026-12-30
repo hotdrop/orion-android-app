@@ -33,13 +33,6 @@ class FakeReportDao : IncomingIntelligenceDao {
         return 1
     }
 
-    override suspend fun saveMemo(id: String, memo: String): Int {
-        check(!failSave)
-        val row = records[id] ?: return 0
-        records[id] = row.copy(memo = memo)
-        return 1
-    }
-
     override suspend fun markRead(id: String): Int {
         records[id] = records.getValue(id).copy(isNew = false)
         return 1

@@ -9,7 +9,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import jp.hotdrop.orion.ui.incoming.IncomingIntelligenceRoute
-import jp.hotdrop.orion.ui.incoming.memo.IncomingMemoRoute
 import jp.hotdrop.orion.ui.incoming.report.ReportRoute
 import jp.hotdrop.orion.ui.intelligence.ArchiveRoute
 import jp.hotdrop.orion.ui.intelligence.RecordDetailRoute
@@ -38,7 +37,6 @@ fun OrionNavHost(
             IncomingIntelligenceRoute(
                 onImport = { navController.navigate(OrionDestination.IMPORT_ROUTE) },
                 onRead = { id -> navController.navigate(OrionDestination.reportRoute(id)) },
-                onEditMemo = { id -> navController.navigate(OrionDestination.incomingMemoRoute(id)) },
             )
         }
         composable(OrionDestination.IMPORT_ROUTE) {
@@ -46,12 +44,6 @@ fun OrionNavHost(
         }
         composable(OrionDestination.REPORT_ROUTE) {
             ReportRoute(onClose = { navController.popBackStack() })
-        }
-        composable(
-            route = OrionDestination.INCOMING_MEMO_ROUTE,
-            arguments = listOf(navArgument(OrionDestination.INCOMING_DOCUMENT_ID) { type = NavType.StringType }),
-        ) {
-            IncomingMemoRoute(onClose = { navController.popBackStack() })
         }
         composable(OrionTopLevelDestination.Archive.route) {
             ArchiveRoute(

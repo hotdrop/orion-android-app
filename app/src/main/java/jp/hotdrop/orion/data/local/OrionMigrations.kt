@@ -110,8 +110,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
                 createdAt INTEGER NOT NULL,
                 updatedAt INTEGER NOT NULL,
                 isNew INTEGER NOT NULL,
-                isFavorite INTEGER NOT NULL,
-                memo TEXT NOT NULL
+                isFavorite INTEGER NOT NULL
             )
             """.trimIndent(),
         )

@@ -13,10 +13,9 @@ data class IncomingIntelligenceEntity(
     val updatedAt: Long,
     val isNew: Boolean = true,
     val isFavorite: Boolean = false,
-    val memo: String = "",
 )
 
-/** 一覧の監視やメモ編集で全レポートの本文を読み込まない。 */
+/** 一覧の監視で全レポートの本文を読み込まない。 */
 data class ReportSummary(
     val id: String,
     val title: String,
@@ -24,5 +23,4 @@ data class ReportSummary(
     val updatedAt: Long,
     val isNew: Boolean,
     val isFavorite: Boolean,
-    val memo: String,
 )

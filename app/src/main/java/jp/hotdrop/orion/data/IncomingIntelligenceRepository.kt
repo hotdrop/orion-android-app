@@ -49,7 +49,5 @@ class IncomingIntelligenceRepository @Inject constructor(
 
     suspend fun toggleFavorite(id: String) = check(dao.toggleFavorite(id) == 1)
 
-    suspend fun saveMemo(id: String, memo: String) = check(dao.saveMemo(id = id, memo = memo) == 1)
-
     suspend fun delete(id: String) = check(dao.delete(id) == 1)
 }

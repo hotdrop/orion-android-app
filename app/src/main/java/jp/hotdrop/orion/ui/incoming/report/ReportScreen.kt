@@ -102,7 +102,7 @@ internal fun ReportScreen(
             onDismissRequest = onDismiss,
             title = { Text(if (deleting) "資料を削除しますか？" else "変更を破棄しますか？") },
             text = {
-                Text(if (deleting) "原文、メモ、お気に入りを削除します。元に戻せません。" else "未保存の入力は失われます。")
+                Text(if (deleting) "原文とお気に入りを削除します。元に戻せません。" else "未保存の入力は失われます。")
             },
             confirmButton = {
                 TextButton(onClick = onConfirm) { Text(if (deleting) "削除" else "破棄") }

@@ -41,9 +41,7 @@ fun IncomingIntelligenceDocumentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
-    memo: String = "",
     onToggleFavorite: () -> Unit = {},
-    onEditMemo: () -> Unit = {},
     playbackEnabled: Boolean = false,
 ) {
     val signalColor = if (isNew) OrionCyan else OrionCyanMuted
@@ -99,13 +97,6 @@ fun IncomingIntelligenceDocumentCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        IncomingFieldNote(
-            title = title,
-            memo = memo,
-            playbackEnabled = playbackEnabled,
-            onEdit = onEditMemo,
-        )
     }
 }
 
@@ -135,7 +126,7 @@ private fun IncomingIntelligenceDocumentCardReadPreview() {
     }
 }
 
-@Preview(name = "Marked / short note")
+@Preview(name = "Marked / read")
 @Composable
 private fun IncomingDocumentMarkedPreview() {
     OrionTheme {
@@ -145,14 +136,13 @@ private fun IncomingDocumentMarkedPreview() {
             isNew = false,
             onClick = {},
             isFavorite = true,
-            memo = "次の実装で参照する。"
         )
     }
 }
 
-@Preview(name = "Long note / motion disabled")
+@Preview(name = "Marked / new")
 @Composable
-private fun IncomingDocumentLongNotePreview() {
+private fun IncomingDocumentMarkedNewPreview() {
     OrionTheme {
         IncomingIntelligenceDocumentCard(
             title = "Jetpack Composeの描画パフォーマンスを安定させるための実践ガイド",
@@ -160,12 +150,11 @@ private fun IncomingDocumentLongNotePreview() {
             isNew = true,
             onClick = {},
             isFavorite = true,
-            memo = "再コンポーズの測定方法と改善の手順を調査する。\n\n描画処理を分離する。\n実機でフレーム時間を確認する。"
         )
     }
 }
 
-@Preview(name = "Interactive / capture and scrolling log", widthDp = 360)
+@Preview(name = "Interactive / favorite", widthDp = 360)
 @Composable
 private fun IncomingDocumentMotionPreview() {
     var isFavorite by remember { mutableStateOf(false) }
@@ -177,7 +166,6 @@ private fun IncomingDocumentMotionPreview() {
             onClick = {},
             isFavorite = isFavorite,
             onToggleFavorite = { isFavorite = !isFavorite },
-            memo = "01 描画の責務を分離する。\n02 フレーム時間を計測する。\n03 次の調査対象を捕捉する。",
             playbackEnabled = true,
         )
     }

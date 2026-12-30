@@ -61,7 +61,6 @@ internal fun OrionAppShell(
     val isShowingSecondaryDestination = currentRoute != null && OrionTopLevelDestination.fromRoute(currentRoute) == null
     val currentTopLevelDestination = OrionTopLevelDestination.fromRoute(currentRoute) ?: selectedDestination
     val currentTitle = when {
-        currentRoute == OrionDestination.INCOMING_MEMO_ROUTE -> "EDIT PERSONAL NOTE"
         currentRoute == OrionDestination.IMPORT_ROUTE || currentRoute == OrionDestination.REPORT_ROUTE -> "REPORT"
         currentRoute == OrionDestination.ANALYSIS_ROUTE -> "FOCUS ANALYSIS"
         currentRoute == OrionDestination.RECORD_DETAIL_ROUTE -> {

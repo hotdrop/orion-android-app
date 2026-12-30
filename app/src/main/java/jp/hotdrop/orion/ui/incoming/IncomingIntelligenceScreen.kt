@@ -45,7 +45,6 @@ fun IncomingIntelligenceScreen(
     modifier: Modifier = Modifier,
     onToggleFavorite: (String) -> Unit = {},
     onFavoritesOnlyChanged: (Boolean) -> Unit = {},
-    onEditMemo: (String) -> Unit = {},
 ) {
     val visibleDocuments = if (uiState.favoritesOnly) {
         uiState.documents.filter { it.isFavorite }
@@ -115,7 +114,6 @@ fun IncomingIntelligenceScreen(
             else -> IncomingIntelligenceDocumentList(
                 documents = visibleDocuments,
                 onToggleFavorite = onToggleFavorite,
-                onEditMemo = onEditMemo,
                 onOpenDocument = onOpenDocument,
             )
         }
@@ -128,7 +126,6 @@ private fun IncomingIntelligenceDocumentList(
     onOpenDocument: (IncomingIntelligenceDocument) -> Unit,
     modifier: Modifier = Modifier,
     onToggleFavorite: (String) -> Unit = {},
-    onEditMemo: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -152,9 +149,7 @@ private fun IncomingIntelligenceDocumentList(
                 title = document.title,
                 updatedAtLabel = document.updatedAtLabel,
                 isFavorite = document.isFavorite,
-                memo = document.memo,
                 onToggleFavorite = { onToggleFavorite(document.id) },
-                onEditMemo = { onEditMemo(document.id) },
                 isNew = document.isNew,
                 onClick = { onOpenDocument(document) },
             )

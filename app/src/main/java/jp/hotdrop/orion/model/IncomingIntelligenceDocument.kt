@@ -9,5 +9,4 @@ data class IncomingIntelligenceDocument(
     val updatedAtLabel: String,
     val isNew: Boolean,
     val isFavorite: Boolean = false,
-    val memo: String = "",
 )
