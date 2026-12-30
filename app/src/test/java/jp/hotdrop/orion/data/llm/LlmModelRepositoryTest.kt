@@ -135,7 +135,7 @@ class LlmModelRepositoryTest {
         }
         val repository = DefaultLocalLlmRepository(
             files = files,
-            source = ModelSource { _, _, _, _ -> error("unexpected import") },
+            source = { _, _, _, _ -> error("unexpected import") },
             engine = engine,
             dispatcher = Dispatchers.Default,
         )
