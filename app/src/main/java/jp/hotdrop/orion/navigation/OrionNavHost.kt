@@ -15,6 +15,7 @@ import jp.hotdrop.orion.ui.intelligence.ArchiveRoute
 import jp.hotdrop.orion.ui.intelligence.RecordDetailRoute
 import jp.hotdrop.orion.ui.intelligence.RecordEditorRoute
 import jp.hotdrop.orion.ui.intelligence.analysis.AnalysisRoute
+import jp.hotdrop.orion.ui.system.SystemRoute
 
 /**
  * トップレベル画面と記録の詳細・編集・分析の遷移を定義する。
@@ -30,6 +31,9 @@ fun OrionNavHost(
         startDestination = startDestination.route,
         modifier = modifier,
     ) {
+        composable(OrionTopLevelDestination.System.route) {
+            SystemRoute()
+        }
         composable(OrionTopLevelDestination.Incoming.route) {
             IncomingIntelligenceRoute(
                 onImport = { navController.navigate(OrionDestination.IMPORT_ROUTE) },

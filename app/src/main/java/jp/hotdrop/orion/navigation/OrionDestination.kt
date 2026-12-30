@@ -9,7 +9,8 @@ enum class OrionTopLevelDestination(
     val code: String,
 ) {
     Incoming(route = "incoming", title = "INCOMING INTELLIGENCE", navigationLabel = "INCOMING", code = "IN"),
-    Archive(route = "archive", title = "PERSONAL INTELLIGENCE", navigationLabel = "ARCHIVE", code = "PI");
+    Archive(route = "archive", title = "PERSONAL INTELLIGENCE", navigationLabel = "ARCHIVE", code = "PI"),
+    System(route = "system", title = "SYSTEM", navigationLabel = "SYSTEM", code = "SY");
 
     companion object {
         fun fromRoute(route: String?): OrionTopLevelDestination? =

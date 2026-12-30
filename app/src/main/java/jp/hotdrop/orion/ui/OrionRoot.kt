@@ -49,7 +49,8 @@ internal fun OrionAppShell(
     navHost: @Composable (NavHostController, Modifier) -> Unit = { navController, contentModifier ->
         OrionNavHost(
             navController = navController,
-            startDestination = selectedDestination,
+            // タブ切替でグラフを再生成すると、実行中の診断を持つViewModelまで破棄される。
+            startDestination = OrionTopLevelDestination.Incoming,
             modifier = contentModifier,
         )
     },
