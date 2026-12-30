@@ -1,4 +1,4 @@
-package jp.hotdrop.orion.ui.system
+package jp.hotdrop.orion.ui.avatar
 
 import android.graphics.Canvas
 import android.graphics.Color

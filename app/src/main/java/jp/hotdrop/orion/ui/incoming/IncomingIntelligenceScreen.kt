@@ -3,6 +3,7 @@ package jp.hotdrop.orion.ui.incoming
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import jp.hotdrop.orion.model.IncomingIntelligenceDocument
+import jp.hotdrop.orion.ui.avatar.AvatarClearance
 import jp.hotdrop.orion.ui.incoming.components.IncomingIntelligenceDocumentCard
 import jp.hotdrop.orion.ui.incoming.components.IncomingIntelligenceHeader
 import jp.hotdrop.orion.ui.incoming.uistate.IncomingIntelligenceUiState
@@ -130,6 +132,7 @@ private fun IncomingIntelligenceDocumentList(
     val listState = rememberLazyListState()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     LazyColumn(
+        contentPadding = PaddingValues(bottom = AvatarClearance),
         state = listState,
         modifier = modifier
             .fillMaxSize(),

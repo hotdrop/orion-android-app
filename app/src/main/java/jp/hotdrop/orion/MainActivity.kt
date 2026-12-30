@@ -16,6 +16,7 @@ import jp.hotdrop.orion.ui.authentication.AndroidBiometricAuthenticator
 import jp.hotdrop.orion.ui.authentication.AuthenticationViewModel
 import jp.hotdrop.orion.ui.authentication.BiometricAuthenticator
 import jp.hotdrop.orion.ui.authentication.OrionSecureScreen
+import jp.hotdrop.orion.ui.authentication.uistate.AuthenticationUiState
 import jp.hotdrop.orion.ui.theme.OrionTheme
 
 @AndroidEntryPoint
@@ -48,7 +49,7 @@ class MainActivity : FragmentActivity() {
                     onOpenSecuritySettings = ::openSecuritySettings,
                     onClose = ::finish,
                 ) {
-                    OrionRoot()
+                    OrionRoot(unlocked = authenticationUiState == AuthenticationUiState.Unlocked)
                 }
             }
         }

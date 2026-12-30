@@ -20,6 +20,7 @@ import jp.hotdrop.orion.model.intelligence.FocusRecord
 import jp.hotdrop.orion.model.intelligence.IntelligenceArchive
 import jp.hotdrop.orion.model.intelligence.RelatedFocus
 import jp.hotdrop.orion.model.intelligence.SignalRecord
+import jp.hotdrop.orion.ui.avatar.AvatarClearance
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleAction
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleMessage
 import jp.hotdrop.orion.ui.intelligence.components.RecordPanel
@@ -49,7 +50,7 @@ fun ArchiveScreen(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = AvatarClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

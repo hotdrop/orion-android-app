@@ -3,6 +3,7 @@ package jp.hotdrop.orion.ui.incoming.report
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import jp.hotdrop.orion.model.ReportBlock
 import jp.hotdrop.orion.model.isReportLink
+import jp.hotdrop.orion.ui.avatar.AvatarClearance
 import jp.hotdrop.orion.ui.theme.OrionAmber
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionCyanMuted
@@ -45,6 +47,7 @@ internal fun ReportBody(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
+        contentPadding = PaddingValues(bottom = AvatarClearance),
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

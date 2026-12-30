@@ -1,4 +1,4 @@
-package jp.hotdrop.orion.ui.system
+package jp.hotdrop.orion.ui.avatar
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +30,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +48,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -56,7 +61,9 @@ import jp.hotdrop.orion.ui.theme.OrionTheme
 /** SYSTEM内の造形確認用。選択はエンジンの稼働状態やユーザーの記録に影響しない。 */
 @Composable
 internal fun FusionPanel(active: Boolean) {
-    var mood by rememberSaveable { mutableStateOf(FusionMood.NORMAL) }
+    val stage = LocalAvatarStage.current
+    var previewMood by rememberSaveable { mutableStateOf(FusionMood.NORMAL) }
+    val mood = stage?.mood ?: previewMood
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -67,14 +74,27 @@ internal fun FusionPanel(active: Boolean) {
             letterSpacing = 2.sp,
             color = OrionCyan,
         )
-        FusionOrb(
-            mood = mood,
-            active = active,
-            modifier = Modifier.size(320.dp),
-        )
+        val orb = Modifier.size(320.dp)
+        if (stage == null) {
+            FusionOrb(mood = mood, active = active, modifier = orb)
+        } else {
+            // スクロールする枠だけを配置し、実際の描画は通常画面と同じ球体に任せる。
+            SideEffect { stage.active = active }
+            Spacer(
+                modifier = orb.onGloballyPositioned {
+                    stage.frame = Rect(it.positionInRoot(), it.size.toSize())
+                },
+            )
+        }
         MoodSelector(
             selected = mood,
-            onSelect = { mood = it },
+            onSelect = {
+                if (stage == null) {
+                    previewMood = it
+                } else {
+                    stage.mood = it
+                }
+            },
         )
     }
 }
@@ -120,7 +140,7 @@ private fun MoodSelector(selected: FusionMood, onSelect: (FusionMood) -> Unit) {
 
 /** 画面外や非アクティブ時はフレーム要求を止め、復帰時に停止中の時間を加算しない。 */
 @Composable
-private fun FusionOrb(
+internal fun FusionOrb(
     mood: FusionMood,
     active: Boolean,
     modifier: Modifier = Modifier,

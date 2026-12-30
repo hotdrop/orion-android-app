@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import jp.hotdrop.orion.ui.avatar.AvatarClearance
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleAction
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleMessage
 import jp.hotdrop.orion.ui.intelligence.components.KeywordLabels
@@ -40,7 +41,7 @@ fun RecordDetailScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = AvatarClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         when {
