@@ -166,7 +166,7 @@ private fun FusionOrb(
 }
 
 internal class FusionPreviews : PreviewParameterProvider<Float> {
-    override val values = sequenceOf(1f, 0.5f)
+    override val values = sequenceOf(1f, 0.5f, 0.8f)
 }
 
 /** 完成時と通常からの遷移途中を、同一の縮尺と並びで比較する。 */

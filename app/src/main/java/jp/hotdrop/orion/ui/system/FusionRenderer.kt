@@ -12,7 +12,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 原画順の6表情。色は発光の基準色で、外周は常にシアンを残す。 */
+/** 原画順の6表情。色は発光の基準色で、外円まで順に伝わる。 */
 internal enum class FusionMood(val label: String, val tint: Int) {
     CALM("穏やか", 0xFF31F69A.toInt()),
     NORMAL("通常", 0xFF35D8FF.toInt()),
@@ -22,7 +22,6 @@ internal enum class FusionMood(val label: String, val tint: Int) {
     DEPRESSED("消沈", 0xFFFF485F.toInt()),
 }
 
-private const val CYAN = 0xFF65EBFF.toInt()
 private const val NAVY = 0xFF030812.toInt()
 private const val TURN = (2 * PI).toFloat()
 private const val TRANSITION_SECONDS = 1.15f
@@ -56,6 +55,8 @@ internal class FusionRenderer {
     private var waveTint = originTint
     private var startRingTint = originTint
     private var startWaveTint = originTint
+    private var rimTint = originTint
+    private var startRimTint = originTint
 
     /** 前回の描画結果から補間し、連打でも姿勢を初期値へ飛ばさない。 */
     private fun pose(mood: FusionMood, time: Float, fixedProgress: Float?) {
@@ -65,6 +66,7 @@ internal class FusionRenderer {
             originTint = FusionMood.NORMAL.tint
             startRingTint = originTint
             startWaveTint = originTint
+            startRimTint = originTint
             target = mood
             since = time - TRANSITION_SECONDS
         } else if (mood != target) {
@@ -72,6 +74,7 @@ internal class FusionRenderer {
             originTint = coreTint
             startRingTint = ringTint
             startWaveTint = waveTint
+            startRimTint = rimTint
             target = mood
             since = time
         }
@@ -82,7 +85,8 @@ internal class FusionRenderer {
         }
         coreTint = ColorUtils.blendARGB(originTint, mood.tint, smooth(progress * 2f))
         ringTint = ColorUtils.blendARGB(startRingTint, mood.tint, smooth((progress - 0.20f) * 2f))
-        waveTint = ColorUtils.blendARGB(startWaveTint, mood.tint, smooth((progress - 0.45f) / 0.55f))
+        waveTint = ColorUtils.blendARGB(startWaveTint, mood.tint, smooth((progress - 0.40f) * 2f))
+        rimTint = ColorUtils.blendARGB(startRimTint, mood.tint, smooth((progress - 0.6f) * 2.5f))
     }
 
     private fun smooth(value: Float): Float {
@@ -110,7 +114,9 @@ internal class FusionRenderer {
         val curious = weights[FusionMood.CURIOUS.ordinal]
         val uneasy = weights[FusionMood.UNEASY.ordinal]
         val low = weights[FusionMood.DEPRESSED.ordinal]
-        val breath = sin(time * 1.6f)
+        // 呼吸の間隔をゆっくり揺らし、核の膨らみを少し遅れて外円の光が追う。
+        val phase = time * 1.6f + 0.38f * sin(time * 0.71f)
+        val breath = sin(phase)
         val drift = sin(time * 0.48f) * 7f
         val jitter = uneasy * (sin(9f * time) + sin(13f * time))
         val x = curious * (32f + drift * 0.4f) + jitter
@@ -124,7 +130,7 @@ internal class FusionRenderer {
             y = y,
             radius = 105f,
             color = waveTint,
-            alpha = 55,
+            alpha = (56f + 13f * breath - 22f * low).toInt(),
         )
         for (front in 0..1) {
             for (axis in -1..1) {
@@ -154,22 +160,37 @@ internal class FusionRenderer {
                     x = x,
                     y = y,
                     radius = coreRadius,
+                    reflection = drift + breath * 2f,
                     pulse = 1f + excited * 2.3f + breath * 0.16f - low * 0.35f,
                 )
             }
         }
+        rim(
+            canvas = canvas,
+            time = time,
+            light = 0.83f + 0.09f * sin(phase - 0.8f) + 0.08f * excited - 0.25f * low,
+            small = small,
+        )
+        canvas.restore()
+    }
+
+    /** 外円の切れ目を保ち、細い光の強弱だけを円周に沿って移す。 */
+    private fun rim(canvas: Canvas, time: Float, light: Float, small: Boolean) {
+        val offset = 6f + 4f * sin(time * 0.34f)
+        val highlight = ColorUtils.blendARGB(rimTint, Color.WHITE, 0.18f)
         paint.style = Paint.Style.STROKE
         for (arc in 0 until 8) {
-            val angle = 45f * arc + 6f + 4f * sin(time * 0.34f)
-            paint.color = CYAN
-            paint.alpha = 55
-            paint.strokeWidth = 2f
+            val angle = 45f * arc + offset
+            val shine = 0.5f + 0.5f * cos(arc * TURN / 8f - time * 0.86f)
+            paint.color = rimTint
+            paint.alpha = ((30f + 44f * shine) * light).toInt()
+            paint.strokeWidth = 2.2f
             canvas.drawArc(-100f, -100f, 100f, 100f, angle, 28f, false, paint)
-            paint.alpha = 214
+            paint.color = highlight
+            paint.alpha = ((174f + 81f * shine) * light).toInt()
             paint.strokeWidth = if (small) 1.5f else 0.55f
             canvas.drawArc(-100f, -100f, 100f, 100f, angle, 28f, false, paint)
         }
-        canvas.restore()
     }
 
     /** 回転する目盛りを楕円の手前と奥に振り分け、半周単位でまとめて描く。 */
@@ -235,7 +256,14 @@ internal class FusionRenderer {
     }
 
     /** 透明な核の縁と対角の反射を描く。発光の広がりで呼吸を示す。 */
-    private fun core(canvas: Canvas, x: Float, y: Float, radius: Float, pulse: Float) {
+    private fun core(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        radius: Float,
+        reflection: Float,
+        pulse: Float,
+    ) {
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(radius, radius)
@@ -252,13 +280,16 @@ internal class FusionRenderer {
         paint.strokeWidth = 0.025f
         paint.alpha = 245
         canvas.drawCircle(0f, 0f, 1f, paint)
+        canvas.rotate(reflection)
         for (i in 0..1) {
             paint.color = coreTint
+            paint.alpha = if (i == 0) 215 else 125
             paint.strokeWidth = 0.08f
             canvas.drawArc(-0.9f, -0.9f, 0.9f, 0.9f, 202f, 45f, false, paint)
             paint.color = Color.WHITE
-            paint.strokeWidth = 0.042f
-            canvas.drawArc(-0.91f, -0.91f, 0.91f, 0.91f, 211f, 27f, false, paint)
+            paint.alpha = if (i == 0) 245 else 138
+            paint.strokeWidth = 0.032f
+            canvas.drawArc(-0.91f, -0.91f, 0.91f, 0.91f, 209f, 20f, false, paint)
             canvas.rotate(180f)
         }
         glow(

@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private const val COLUMNS = 144
-private const val ROWS = 12
+private const val ROWS = 15
 private const val TAU = (2 * PI).toFloat()
 
 /** 緯度の異なる粒子列を球面に沿わせ、波の山と手前の粒子に光を集める。 */
@@ -36,22 +36,28 @@ internal class FusionWaves {
         canvas.rotate(-19f * (1f - calm - low) - 13f * curious)
         for (side in -1..1 step 2) {
             for (i in 0 until COLUMNS step if (small) 3 else 1) {
+                // 奥側の列を間引き、手前の波頭に粒子を集めても総描画数を抑える。
+                val behind = depth[i] < 0f
+                if (behind && i % 2 != 0) continue
                 val theta = longitude[i]
                 val wave = sin(3f * theta + time * 0.84f + side) +
                     0.46f * sin(5f * theta - time * 0.65f)
                 val ripple = uneasy * 0.085f * sin(18f * theta + 4f * time)
                 val slope = 0.46f + 0.16f * sin(4f * theta + side + time * 0.55f)
+                val fold = sin(6f * theta - side * time * 1.12f)
                 val base = 0.53f + amplitude * wave + ripple
                 val focus = curious * (horizontal[i] + 1f) * 0.5f
-                for (row in 0 until ROWS step if (small) 3 else 1) {
+                for (row in 0 until ROWS step if (small) 4 else 1) {
                     val line = row.toFloat() / ROWS
-                    val latitude = side * (base + slope * line)
+                    // 波の両端を固定したまま中間の列を寄せ、光の筋を流す。
+                    val band = line - (0.38f + 0.26f * fold) * line * (1f - line)
+                    val latitude = side * (base + slope * band)
                     var v = latitude + low * (0.66f - latitude * 0.64f)
                     v *= 1f - focus
                     if (v !in -0.99f..0.99f) continue
                     val x = 96f * horizontal[i] * sqrt(1f - v * v)
                     val bucket = when {
-                        depth[i] < 0f -> 0
+                        behind -> 0
                         row == 0 -> 3
                         row <= 3 -> 2
                         else -> 1
@@ -66,12 +72,12 @@ internal class FusionWaves {
         for (bucket in points.indices) {
             paint.color = if (bucket == 3) ColorUtils.blendARGB(tint, Color.WHITE, 0.5f) else tint
             paint.alpha = when (bucket) {
-                0 -> 41
-                1 -> 105
-                2 -> 177
+                0 -> 56
+                1 -> 96
+                2 -> 164
                 else -> 245
             }
-            paint.strokeWidth = if (small) 1.9f else 0.67f + 0.19f * bucket
+            paint.strokeWidth = if (small) 1.9f else 0.65f + 0.17f * bucket
             canvas.drawPoints(points[bucket], 0, counts[bucket], paint)
         }
         paint.color = tint
