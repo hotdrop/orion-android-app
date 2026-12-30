@@ -78,6 +78,7 @@ private fun SystemScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        FusionPanel(active = !confirmRemoval)
         Column(
             modifier = Modifier
                 .fillMaxWidth()

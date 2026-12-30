@@ -1,0 +1,202 @@
+package jp.hotdrop.orion.ui.system
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import jp.hotdrop.orion.ui.theme.OrionCyan
+import jp.hotdrop.orion.ui.theme.OrionCyanMuted
+import jp.hotdrop.orion.ui.theme.OrionDeepNavy
+import jp.hotdrop.orion.ui.theme.OrionText
+import jp.hotdrop.orion.ui.theme.OrionTheme
+
+/** SYSTEM内の造形確認用。選択はエンジンの稼働状態やユーザーの記録に影響しない。 */
+@Composable
+internal fun FusionPanel(active: Boolean) {
+    var mood by rememberSaveable { mutableStateOf(FusionMood.NORMAL) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "FUSION   /   ${mood.name}",
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 2.sp,
+            color = OrionCyan,
+        )
+        FusionOrb(
+            mood = mood,
+            active = active,
+            modifier = Modifier.size(320.dp),
+        )
+        MoodSelector(
+            selected = mood,
+            onSelect = { mood = it },
+        )
+    }
+}
+
+/** 2段の並びは感情の原画と同じ。選択中は色に加えて枠と印でも示す。 */
+@Composable
+private fun MoodSelector(selected: FusionMood, onSelect: (FusionMood) -> Unit) {
+    val shape = CutCornerShape(6.dp)
+    Column(
+        modifier = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (group in FusionMood.entries.chunked(3)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (mood in group) {
+                    val current = selected == mood
+                    val tint = Color(mood.tint)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .background(tint.copy(alpha = if (current) 0.16f else 0.03f), shape)
+                            .border(1.dp, if (current) tint else OrionCyanMuted, shape)
+                            .selectable(
+                                selected = current,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(mood) },
+                            )
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (current) "◆ ${mood.label}" else mood.label,
+                            color = OrionText,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 画面外や非アクティブ時はフレーム要求を止め、復帰時に停止中の時間を加算しない。 */
+@Composable
+private fun FusionOrb(
+    mood: FusionMood,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    previewProgress: Float = 1f,
+) {
+    val renderer = remember { FusionRenderer() }
+    val owner = LocalLifecycleOwner.current
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    var visible by remember { mutableStateOf(false) }
+    var time by remember { mutableFloatStateOf(0f) }
+    val running = active && visible && scale > 0f && !LocalInspectionMode.current
+    LaunchedEffect(owner, running, scale) {
+        if (!running) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = withFrameNanos { it }
+            while (true) {
+                withFrameNanos { now ->
+                    time += (now - last).coerceAtMost(64_000_000L) / 1_000_000_000f / scale
+                    last = now
+                }
+            }
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
+            .semantics { contentDescription = "ORION、${mood.label}" }
+            .graphicsLayer(),
+    ) {
+        // 時刻の読み取りを描画に限定し、モデル管理画面の再構成を避ける。
+        drawIntoCanvas { canvas ->
+            renderer.draw(
+                canvas = canvas.nativeCanvas,
+                width = size.width,
+                height = size.height,
+                mood = mood,
+                time = time,
+                fixedProgress = if (running) null else previewProgress,
+            )
+        }
+    }
+}
+
+internal class FusionPreviews : PreviewParameterProvider<Float> {
+    override val values = sequenceOf(1f, 0.5f)
+}
+
+/** 完成時と通常からの遷移途中を、同一の縮尺と並びで比較する。 */
+@Preview(showBackground = true, widthDp = 420)
+@Composable
+private fun FusionGridPreview(@PreviewParameter(FusionPreviews::class) progress: Float) {
+    OrionTheme {
+        Column(Modifier.background(OrionDeepNavy)) {
+            for (diameter in listOf(140.dp, 56.dp)) {
+                for (group in FusionMood.entries.chunked(3)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        for (mood in group) {
+                            FusionOrb(
+                                mood = mood,
+                                active = false,
+                                modifier = Modifier.size(diameter),
+                                previewProgress = progress,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF030812, widthDp = 360)
+@Composable
+private fun FusionPanelPreview() {
+    OrionTheme {
+        FusionPanel(active = false)
+    }
+}
