@@ -11,6 +11,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private const val WARNING_AMBER = 0xFFFFBA32.toInt()
 private const val SEGMENTS = 12
 private const val WAVES = 3
 private const val RING = 113f
@@ -124,7 +125,7 @@ internal class NeuralRenderer {
         }
         if (warning) {
             pen.style = Paint.Style.FILL
-            pen.color = FusionMood.UNEASY.tint
+            pen.color = WARNING_AMBER
             if (alarm) pen.alpha = (180 + 75 * cos((time - warningTime) * 1500f * RAD)).toInt()
             canvas.drawCircle(80f, -80f, if (compact) 12f else 9f, pen)
             pen.color = 0xFF030812.toInt()

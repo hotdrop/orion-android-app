@@ -24,14 +24,14 @@ internal val FusionMood.label: String
         FusionMood.DEPRESSED -> "消沈"
     }
 
-/** 原画の発光色。核から外円まで順に伝わる。 */
+/** 気分ごとの発光色。核から外円まで順に伝わる。 */
 internal val FusionMood.tint: Int
     get() = when (this) {
         FusionMood.CALM -> 0xFF31F69A
         FusionMood.NORMAL -> 0xFF35D8FF
         FusionMood.EXCITED -> 0xFF55AEFF
-        FusionMood.CURIOUS -> 0xFFBE71FF
-        FusionMood.UNEASY -> 0xFFFFBA32
+        FusionMood.CURIOUS -> 0xFFFFBA32
+        FusionMood.UNEASY -> 0xFFBE71FF
         FusionMood.DEPRESSED -> 0xFFFF485F
     }.toInt()
 
