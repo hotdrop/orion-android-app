@@ -19,7 +19,7 @@ interface IncomingIntelligenceDao {
     @Insert
     suspend fun insert(report: IncomingIntelligenceEntity)
 
-    @Query("UPDATE reports SET markdown = :markdown, title = :title, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE reports SET markdown = :markdown, title = :title, updatedAt = max(:now, updatedAt + 1) WHERE id = :id")
     suspend fun edit(id: String, markdown: String, title: String, now: Long): Int
 
     @Query("UPDATE reports SET isNew = 0 WHERE id = :id")

@@ -60,6 +60,7 @@ internal fun HologramBubble(
     footer: Float,
     system: Boolean,
     onDismiss: (tapped: Boolean) -> Unit,
+    onSpoken: () -> Unit = {},
     previewLetters: Int = line.text.length,
 ) {
     val accent = Color(mood.tint)
@@ -67,6 +68,14 @@ internal fun HologramBubble(
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     var letters by remember(line, scale) {
         mutableIntStateOf(if (preview) previewLetters else if (scale == 0f) line.text.length else 0)
+    }
+    // 全文がComposeに反映されてから一度だけ通知する。復号中の破棄や倍率変更で二重に残さない。
+    var reported by remember(line) { mutableStateOf(false) }
+    if (!preview && !reported && letters == line.text.length) {
+        LaunchedEffect(line) {
+            reported = true
+            onSpoken()
+        }
     }
     LaunchedEffect(line, scale) {
         if (preview) return@LaunchedEffect

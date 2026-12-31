@@ -8,6 +8,9 @@ import jp.hotdrop.orion.data.local.entity.FocusEntity
 import jp.hotdrop.orion.data.local.entity.FocusKeywordEntity
 import jp.hotdrop.orion.data.local.entity.SignalEntity
 import jp.hotdrop.orion.data.local.entity.SignalKeywordEntity
+import jp.hotdrop.orion.data.local.updateHistory
+import jp.hotdrop.orion.model.AvatarSource
+import jp.hotdrop.orion.model.AvatarTopic
 import jp.hotdrop.orion.model.intelligence.AnalysisDraft
 import jp.hotdrop.orion.model.intelligence.FocusRecord
 import jp.hotdrop.orion.model.intelligence.IntelligenceArchive
@@ -27,10 +30,14 @@ import javax.inject.Singleton
 @Singleton
 class SignalFocusRepository internal constructor(
     private val database: OrionDatabase,
+    private val memory: AvatarMemoryRepository? = null,
     private val now: () -> Long,
 ) {
+    internal constructor(database: OrionDatabase) : this(database, now = System::currentTimeMillis)
+
     @Inject
-    constructor(database: OrionDatabase) : this(database, System::currentTimeMillis)
+    constructor(database: OrionDatabase, memory: AvatarMemoryRepository) :
+        this(database, memory, System::currentTimeMillis)
 
     private val dao = database.signalFocusDao()
 
@@ -86,33 +93,46 @@ class SignalFocusRepository internal constructor(
         id: Long?,
         body: String,
         keywords: String,
-    ): Long = database.withTransaction {
-        requireRecordBody(body)
+    ): Long {
         val time = now()
-        val savedId = if (id == null) {
-            dao.insertSignal(
-                SignalEntity(
+        val result = database.withTransaction {
+            requireRecordBody(body)
+            val savedId = if (id == null) {
+                dao.insertSignal(
+                    SignalEntity(
+                        body = body.trim(),
+                        createdAt = time,
+                        updatedAt = time,
+                    ),
+                )
+            } else {
+                val old = requireNotNull(dao.signal(id)) { "Signalが見つかりません。" }
+                val updated = old.copy(
                     body = body.trim(),
-                    createdAt = time,
-                    updatedAt = time,
-                ),
-            )
+                    updatedAt = maxOf(time, old.updatedAt + 1),
+                )
+                check(dao.updateSignal(updated) == 1)
+                id
+            }
+            val keywordEntities = parseKeywords(keywords).mapIndexed { index, keyword ->
+                SignalKeywordEntity(
+                    signalId = savedId,
+                    normalized = keyword.normalized,
+                    display = keyword.display,
+                    position = index,
+                )
+            }
+            dao.clearSignalKeywords(savedId)
+            dao.insertSignalKeywords(keywordEntities)
+            if (id == null) database.updateHistory { it.copy(signals = it.signals + 1) }
+            savedId
+        }
+        if (id == null) {
+            memory?.work(AvatarSource(AvatarTopic.SIGNAL, result.toString(), time), time)
         } else {
-            val old = requireNotNull(dao.signal(id)) { "Signalが見つかりません。" }
-            check(dao.updateSignal(old.copy(body = body.trim(), updatedAt = time)) == 1)
-            id
+            memory?.forget(AvatarTopic.SIGNAL, id.toString())
         }
-        val keywordEntities = parseKeywords(keywords).mapIndexed { index, keyword ->
-            SignalKeywordEntity(
-                signalId = savedId,
-                normalized = keyword.normalized,
-                display = keyword.display,
-                position = index,
-            )
-        }
-        dao.clearSignalKeywords(savedId)
-        dao.insertSignalKeywords(keywordEntities)
-        savedId
+        return result
     }
 
     /**
@@ -123,16 +143,19 @@ class SignalFocusRepository internal constructor(
         analysis: String,
         note: String,
         keywords: String,
-    ) = database.withTransaction {
-        requireRecordBody(analysis)
-        val old = requireNotNull(dao.focus(id)) { "Focusが見つかりません。" }
-        val updated = old.copy(
-            analysis = analysis.trim(),
-            note = note,
-            updatedAt = now(),
-        )
-        check(dao.updateFocus(updated) == 1)
-        replaceFocusKeywords(id, keywords)
+    ) {
+        database.withTransaction {
+            requireRecordBody(analysis)
+            val old = requireNotNull(dao.focus(id)) { "Focusが見つかりません。" }
+            val updated = old.copy(
+                analysis = analysis.trim(),
+                note = note,
+                updatedAt = maxOf(now(), old.updatedAt + 1),
+            )
+            check(dao.updateFocus(updated) == 1)
+            replaceFocusKeywords(id, keywords)
+        }
+        memory?.forget(AvatarTopic.FOCUS, id.toString())
     }
 
     /**
@@ -140,6 +163,7 @@ class SignalFocusRepository internal constructor(
      */
     suspend fun deleteSignal(id: Long) {
         check(dao.deleteSignal(id) == 1) { "Signalが見つかりません。" }
+        memory?.forget(AvatarTopic.SIGNAL, id.toString())
     }
 
     /**
@@ -147,6 +171,7 @@ class SignalFocusRepository internal constructor(
      */
     suspend fun deleteFocus(id: Long) {
         check(dao.deleteFocus(id) == 1) { "Focusが見つかりません。" }
+        memory?.forget(AvatarTopic.FOCUS, id.toString())
     }
 
     /**
@@ -206,26 +231,34 @@ class SignalFocusRepository internal constructor(
      * トークンの確認と削除を同じトランザクションで行い、同時送信による二重保存を防ぐ。
      * 途中で失敗した場合は下書きとチェックポイントを変更前の状態に戻す。
      */
-    suspend fun completeAnalysis(draft: AnalysisDraft): Long = database.withTransaction {
-        requireRecordBody(draft.analysis)
-        val stored = requireNotNull(dao.draft()?.takeIf { it.token == draft.token }) { "この分析は既に保存または破棄されています。" }
-        val id = dao.insertFocus(
-            FocusEntity(
-                analysis = draft.analysis.trim(),
-                note = draft.note,
-                generatedAt = stored.startedAt,
-                updatedAt = now(),
-            ),
-        )
-        replaceFocusKeywords(id, draft.keywords)
-        dao.saveCheckpoint(
-            FocusCheckpointEntity(
-                upperSignalId = stored.upperSignalId,
-                startedAt = stored.startedAt,
-            ),
-        )
-        check(dao.deleteDraft(stored.token) == 1)
-        id
+    suspend fun completeAnalysis(draft: AnalysisDraft): Long {
+        val time = now()
+        val result = database.withTransaction {
+            requireRecordBody(draft.analysis)
+            val stored = requireNotNull(dao.draft()?.takeIf { it.token == draft.token }) {
+                "この分析は既に保存または破棄されています。"
+            }
+            val id = dao.insertFocus(
+                FocusEntity(
+                    analysis = draft.analysis.trim(),
+                    note = draft.note,
+                    generatedAt = stored.startedAt,
+                    updatedAt = time,
+                ),
+            )
+            replaceFocusKeywords(id, draft.keywords)
+            dao.saveCheckpoint(
+                FocusCheckpointEntity(
+                    upperSignalId = stored.upperSignalId,
+                    startedAt = stored.startedAt,
+                ),
+            )
+            check(dao.deleteDraft(stored.token) == 1)
+            database.updateHistory { it.copy(focuses = it.focuses + 1) }
+            id
+        }
+        memory?.work(AvatarSource(AvatarTopic.FOCUS, result.toString(), time), time)
+        return result
     }
 
     /**

@@ -4,15 +4,22 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
+import jp.hotdrop.orion.data.AvatarMemoryRepository
 import jp.hotdrop.orion.data.AvatarStore
+import jp.hotdrop.orion.data.AvatarVisit
 import jp.hotdrop.orion.data.llm.EngineAutoLoad
 import jp.hotdrop.orion.data.llm.EngineMonitor
+import jp.hotdrop.orion.data.llm.EnginePhase
 import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarMood
 import jp.hotdrop.orion.model.AvatarPosition
 import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +29,7 @@ import kotlinx.coroutines.launch
 class OrionViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val avatarStore: AvatarStore,
+    private val memory: AvatarMemoryRepository,
     internal val engine: EngineMonitor,
     private val autoLoad: EngineAutoLoad,
 ) : ViewModel() {
@@ -33,18 +41,56 @@ class OrionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            mood.value = avatarStore.readMood()
-            react(AvatarEvent.Resume)
+            val saved = avatarStore.readMood()
+            mood.value = saved.at(System.currentTimeMillis())
+            if (mood.value != saved) avatarStore.saveMood(mood.value)
             position.value = avatarStore.read()
+        }
+        viewModelScope.launch {
+            engine.completions.collect { operation ->
+                if (operation == EnginePhase.LOADING) memory.awaken(System.currentTimeMillis())
+            }
         }
     }
 
-    /** 画面遷移では再実行せず、認証済みのアプリが前面に戻ったときだけ復元する。 */
-    suspend fun restoreEngine() = autoLoad.resume()
+    internal var previousVisit: AvatarVisit? = null
+        private set
+
+    /** 認証前は利用に数えない。前面の間だけ日付変更と期限切れを反映する。 */
+    suspend fun foreground(): Unit = coroutineScope {
+        val now = System.currentTimeMillis()
+        launch { autoLoad.resume() }
+        previousVisit = avatarStore.beginVisit(now)
+        try {
+            while (true) {
+                memory.visit(System.currentTimeMillis())
+                val zone = ZoneId.systemDefault()
+                val tomorrow = LocalDate.now(zone).plusDays(1).atStartOfDay(zone)
+                val remaining = tomorrow.toInstant().toEpochMilli() - System.currentTimeMillis()
+                delay(remaining.coerceAtLeast(1L))
+            }
+        } finally {
+            val end = System.currentTimeMillis()
+            avatarStore.endVisit(now = end, mood = mood.value.at(end))
+        }
+    }
 
     /** 認証後の前面イベントを順に適用し、変化したときだけ保存する。 */
     fun react(event: AvatarEvent) {
-        val next = mood.value.react(event, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val before = mood.value.at(now)
+        val next = before.react(event, now)
+        when {
+            event is AvatarEvent.Spoken -> viewModelScope.launch {
+                memory.spoken(now = now, topic = event.topic, words = event.words)
+            }
+            event == AvatarEvent.Resonate -> viewModelScope.launch {
+                memory.resonate(now = now, mood = before.mood, manual = before.manual)
+            }
+            event is AvatarEvent.Tap && next.mood != before.mood -> viewModelScope.launch {
+                memory.changed(now = now, mood = next.mood)
+            }
+        }
         if (next == mood.value) return
         mood.value = next
         avatarStore.saveMood(next)

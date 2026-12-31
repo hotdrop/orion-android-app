@@ -20,11 +20,15 @@ fun reportTitle(
     blocks: List<ReportBlock> = parseReport(markdown),
 ): String {
     require(markdown.isNotBlank())
-    return blocks.asSequence()
+    return explicitHeading(blocks) ?: markdown.lineSequence().first { it.isNotBlank() }.trim()
+}
+
+/** アバターには一覧用の代替タイトルやコード例を渡さない。 */
+fun explicitHeading(blocks: List<ReportBlock>): String? =
+    blocks.asSequence()
         .filterIsInstance<ReportBlock.Heading>()
         .firstOrNull { it.level == 1 }
-        ?.text ?: markdown.lineSequence().first { it.isNotBlank() }.trim()
-}
+        ?.text
 
 /** フェンスと表は複数行をまとめる。閉じ忘れたコードも末尾まで保持する。 */
 fun parseReport(markdown: String): List<ReportBlock> = buildList {

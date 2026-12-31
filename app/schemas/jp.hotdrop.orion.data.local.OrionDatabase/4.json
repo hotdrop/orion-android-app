@@ -2,8 +2,114 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "3a46a14ee94a16b79bedf44a8bd013f2",
+    "identityHash": "66bffc44a83159aeaface5d8cd34c4fd",
     "entities": [
+      {
+        "tableName": "avatar_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `met` INTEGER NOT NULL, `signals` INTEGER NOT NULL, `focuses` INTEGER NOT NULL, `reports` INTEGER NOT NULL, `lastDay` INTEGER, `days` INTEGER NOT NULL, `streak` INTEGER NOT NULL, `longest` INTEGER NOT NULL, `resonances` INTEGER NOT NULL, `firstResonance` INTEGER, `firstRecovery` INTEGER, `firstAwakening` INTEGER, `firstWords` INTEGER, `hundredth` INTEGER, `fiveHundredth` INTEGER, `thousandth` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "met",
+            "columnName": "met",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signals",
+            "columnName": "signals",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "focuses",
+            "columnName": "focuses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reports",
+            "columnName": "reports",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastDay",
+            "columnName": "lastDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "days",
+            "columnName": "days",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "streak",
+            "columnName": "streak",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longest",
+            "columnName": "longest",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resonances",
+            "columnName": "resonances",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstResonance",
+            "columnName": "firstResonance",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstRecovery",
+            "columnName": "firstRecovery",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstAwakening",
+            "columnName": "firstAwakening",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstWords",
+            "columnName": "firstWords",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hundredth",
+            "columnName": "hundredth",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fiveHundredth",
+            "columnName": "fiveHundredth",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "thousandth",
+            "columnName": "thousandth",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
       {
         "tableName": "signals",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `body` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
@@ -363,7 +469,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3a46a14ee94a16b79bedf44a8bd013f2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '66bffc44a83159aeaface5d8cd34c4fd')"
     ]
   }
 }

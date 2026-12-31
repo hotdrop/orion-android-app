@@ -58,7 +58,7 @@ fun OrionRoot(
     LaunchedEffect(unlocked, lifecycle, viewModel) {
         if (unlocked) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.restoreEngine()
+                viewModel.foreground()
             }
         }
     }

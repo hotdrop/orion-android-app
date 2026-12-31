@@ -1,6 +1,7 @@
 package jp.hotdrop.orion.ui.avatar
 
 import jp.hotdrop.orion.model.FusionMood
+import jp.hotdrop.orion.model.AvatarTopic
 import kotlin.random.Random
 
 internal const val INPUT_PAUSE_MS = 30_000L
@@ -10,6 +11,7 @@ internal data class AvatarLine(
     val text: String,
     val created: Long,
     val lifetime: Long = INPUT_PAUSE_MS,
+    val topic: AvatarTopic = AvatarTopic.IDLE,
 ) {
     val displayMs get() = 10_000L
 

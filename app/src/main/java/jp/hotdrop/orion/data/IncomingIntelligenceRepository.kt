@@ -1,9 +1,14 @@
 package jp.hotdrop.orion.data
 
+import androidx.room.withTransaction
 import java.util.UUID
 import javax.inject.Inject
+import jp.hotdrop.orion.data.local.OrionDatabase
 import jp.hotdrop.orion.data.local.dao.IncomingIntelligenceDao
 import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceEntity
+import jp.hotdrop.orion.data.local.updateHistory
+import jp.hotdrop.orion.model.AvatarSource
+import jp.hotdrop.orion.model.AvatarTopic
 import jp.hotdrop.orion.model.ReportBlock
 import jp.hotdrop.orion.model.parseReport
 import jp.hotdrop.orion.model.reportTitle
@@ -21,9 +26,15 @@ data class SavedReport(
 /**
  * 端末内のレポートを管理する。同名の再取り込みにも独立したIDを発行する。
  */
-class IncomingIntelligenceRepository @Inject constructor(
+class IncomingIntelligenceRepository internal constructor(
     private val dao: IncomingIntelligenceDao,
+    private val database: OrionDatabase? = null,
+    private val memory: AvatarMemoryRepository? = null,
 ) {
+    @Inject
+    constructor(database: OrionDatabase, memory: AvatarMemoryRepository) :
+        this(database.incomingIntelligenceDao(), database, memory)
+
     fun observe() = dao.observe()
 
     suspend fun find(id: String) = dao.find(id)
@@ -37,24 +48,43 @@ class IncomingIntelligenceRepository @Inject constructor(
         val now = System.currentTimeMillis()
         if (id != null) {
             check(dao.edit(id = id, markdown = markdown, title = title, now = now) == 1)
+            memory?.forget(AvatarTopic.REPORT, id)
             return SavedReport(id, blocks)
         }
         val newId = UUID.randomUUID().toString()
-        dao.insert(
-            IncomingIntelligenceEntity(
-                id = newId,
-                title = title,
-                markdown = markdown,
-                createdAt = now,
-                updatedAt = now,
-            ),
+        val report = IncomingIntelligenceEntity(
+            id = newId,
+            title = title,
+            markdown = markdown,
+            createdAt = now,
+            updatedAt = now,
         )
+        if (database == null) {
+            dao.insert(report)
+        } else {
+            database.withTransaction {
+                dao.insert(report)
+                database.updateHistory { it.copy(reports = it.reports + 1) }
+            }
+            memory?.work(AvatarSource(AvatarTopic.REPORT, newId, now), now)
+        }
         return SavedReport(newId, blocks)
     }
 
-    suspend fun markRead(id: String) = check(dao.markRead(id) == 1)
+    suspend fun markRead(id: String) {
+        check(dao.markRead(id) == 1)
+        val version = database?.avatarHistoryDao()?.reportVersion(id) ?: return
+        memory?.work(
+            source = AvatarSource(AvatarTopic.REPORT, id, version),
+            now = System.currentTimeMillis(),
+            reading = true,
+        )
+    }
 
     suspend fun toggleFavorite(id: String) = check(dao.toggleFavorite(id) == 1)
 
-    suspend fun delete(id: String) = check(dao.delete(id) == 1)
+    suspend fun delete(id: String) {
+        check(dao.delete(id) == 1)
+        memory?.forget(AvatarTopic.REPORT, id)
+    }
 }

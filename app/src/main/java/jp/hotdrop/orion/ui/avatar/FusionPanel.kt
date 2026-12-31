@@ -333,7 +333,7 @@ private fun SystemReplyPreview() {
             HologramBubble(
                 line = AvatarLine(AvatarLines.reply(FusionMood.NORMAL), 0L),
                 mood = FusionMood.NORMAL,
-                center = with(density) { Offset(180.dp.toPx(), 184.dp.toPx()) },
+                center = with(density) { Offset(180.dp.toPx(), 160.dp.toPx()) },
                 diameter = with(density) { 320.dp.toPx() },
                 footer = 0f,
                 system = true,

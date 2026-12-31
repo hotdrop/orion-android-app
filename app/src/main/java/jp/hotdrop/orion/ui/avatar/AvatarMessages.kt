@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import java.time.LocalTime
+import jp.hotdrop.orion.model.AvatarEvent
+import jp.hotdrop.orion.model.AvatarTopic
 import kotlinx.coroutines.delay
 
 /** 入力内容を渡さず、ソフトキーボード・外付けキーボードの編集時刻だけを共有する。 */
@@ -62,7 +64,11 @@ internal fun AvatarMessages(
             val start = SystemClock.uptimeMillis()
             delay(1_050L)
             if (stage.lastActivity <= start && touch.gesture == Gesture.STILL) {
-                pending = AvatarLine(text = AvatarLines.greeting(LocalTime.now().hour), created = start)
+                pending = AvatarLine(
+                    text = AvatarLines.greeting(LocalTime.now().hour),
+                    created = start,
+                    topic = AvatarTopic.GREETING,
+                )
             }
         }
     }
@@ -93,7 +99,19 @@ internal fun AvatarMessages(
         }
         if (shown == null && pending == null) {
             val lifetime = if (gesture == Gesture.IDLE) 300_000L else INPUT_PAUSE_MS
-            pending = AvatarLine(text = text, created = now, lifetime = lifetime)
+            val topic = when (gesture) {
+                Gesture.TAP -> AvatarTopic.TAP
+                Gesture.FLURRY -> AvatarTopic.FLURRY
+                Gesture.RELEASE -> AvatarTopic.RESONANCE
+                Gesture.PLAY -> AvatarTopic.PLAY
+                Gesture.IDLE -> AvatarTopic.IDLE
+            }
+            pending = AvatarLine(
+                text = text,
+                created = now,
+                lifetime = lifetime,
+                topic = topic,
+            )
         }
     }
 
@@ -120,6 +138,7 @@ internal fun AvatarMessages(
             diameter = diameter,
             footer = footer,
             system = system,
+            onSpoken = { stage.onEvent(AvatarEvent.Spoken(line.topic, line.text)) },
             onDismiss = { tapped ->
                 shown = null
                 if (tapped && touch.gesture == Gesture.STILL) {
