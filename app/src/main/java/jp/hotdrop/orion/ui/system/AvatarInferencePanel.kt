@@ -47,10 +47,10 @@ internal fun AvatarInference.clipboardText(): String = buildString {
     appendLine("TOTAL  ${result?.let { "${it.elapsedMs} ms" } ?: "—"}")
     appendLine()
     appendLine("[SYSTEM PROMPT]")
-    appendLine(system)
+    appendLine(system.ifEmpty { "（未作成）" })
     appendLine()
     appendLine("[USER PROMPT]")
-    appendLine(prompt)
+    appendLine(prompt.ifEmpty { "（未作成）" })
     appendLine()
     appendLine("[RAW RESPONSE]")
     append(result?.text?.ifEmpty { "（空の応答）" } ?: "（未取得）")
@@ -90,8 +90,8 @@ internal fun AvatarInferencePanel(
             Text("FIRST  ${it.firstOutputMs} ms    TOTAL  ${it.elapsedMs} ms", color = OrionCyan)
         }
         Command("COPY ALL", onClick = { onCopy(sample) })
-        InferenceField("SYSTEM PROMPT", sample.system, expanded)
-        InferenceField("USER PROMPT", sample.prompt, expanded)
+        if (sample.system.isNotEmpty()) InferenceField("SYSTEM PROMPT", sample.system, expanded)
+        if (sample.prompt.isNotEmpty()) InferenceField("USER PROMPT", sample.prompt, expanded)
         sample.result?.let { InferenceField("RAW RESPONSE", it.text, expanded) }
     }
 }
@@ -132,6 +132,9 @@ internal class InferencePreviews : PreviewParameterProvider<AvatarInference?> {
             prompt = "発言のきっかけと記憶の候補".repeat(5),
         )
         yield(null)
+        val preparing = running.copy(trigger = "GREETING", system = "", prompt = "", status = "PREPARING")
+        yield(preparing.copy(reason = "記憶の取得"))
+        yield(preparing.copy(status = "FAILED", reason = "記憶の取得に失敗（IllegalStateException）"))
         yield(running)
         yield(running.copy(status = "FAILED", reason = "情報取得または推論に失敗"))
         yield(running.copy(status = "CANCELLED", reason = "操作による中止"))

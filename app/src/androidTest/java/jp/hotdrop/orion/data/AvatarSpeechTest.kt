@@ -39,7 +39,15 @@ class AvatarSpeechTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun invalidGreetingRetriesOnceAndStaleRecordIsDiscarded() = runBlocking {
+    fun manualLoadStartsGreeting() = checkGreeting(automatic = false, alreadyOnline = false)
+
+    @Test
+    fun autoLoadWithoutCompletionEventStartsGreeting() = checkGreeting(automatic = true, alreadyOnline = false)
+
+    @Test
+    fun onlineBeforeAttachStartsGreeting() = checkGreeting(automatic = false, alreadyOnline = true)
+
+    private fun checkGreeting(automatic: Boolean, alreadyOnline: Boolean) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, OrionDatabase::class.java).build()
         val journal = Room.inMemoryDatabaseBuilder(context, AvatarJournal::class.java).build()
@@ -66,8 +74,11 @@ class AvatarSpeechTest {
         try {
             withTimeout(15_000L) {
                 val scope = CoroutineScope(coroutineContext + session)
-                speech.attach(scope, MutableStateFlow(AvatarMood(mood, System.currentTimeMillis())))
-                assertFalse(speech.request(SpeechRequest(AvatarTopic.TAP, mood)))
+                val moods = MutableStateFlow(AvatarMood(mood, System.currentTimeMillis()))
+                if (!alreadyOnline) {
+                    speech.attach(scope, moods, previous = null)
+                    assertFalse(speech.request(SpeechRequest(AvatarTopic.TAP, mood)))
+                }
                 files.install(
                     name = "test.litertlm",
                     size = null,
@@ -75,11 +86,18 @@ class AvatarSpeechTest {
                     onProgress = {},
                     validate = {},
                 )
-                llm.load()
-                speech.greet(previous = null, mood = mood)
+                if (automatic) {
+                    files.rememberLoad(enabled = true)
+                    llm.restore()
+                    llm.loadAutomatically()
+                } else {
+                    llm.load()
+                }
+                if (alreadyOnline) speech.attach(scope, moods, previous = null)
                 assertFalse(speech.request(SpeechRequest(AvatarTopic.RESONANCE, mood)))
                 val greeting = speech.pending.filterNotNull().first()
                 assertEquals("おはようございます。", greeting.text)
+                assertEquals("GREETING", monitor.inference.value?.trigger)
                 assertEquals(1, monitor.inference.value?.retry)
                 assertTrue(speech.accept(greeting) { mood })
                 speech.spoken()

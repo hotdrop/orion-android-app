@@ -1,6 +1,7 @@
 package jp.hotdrop.orion.ui.avatar
 
 import android.os.SystemClock
+import android.util.Log
 import dagger.Lazy
 import java.time.Instant
 import java.time.LocalDate
@@ -42,35 +43,26 @@ internal class AvatarSpeech @Inject constructor(
     private var expectedMood: FusionMood? = null
     private var trace: AvatarInference? = null
     private var greeted = false
-    private var previous: AvatarVisit? = null
     var beforeResonance: FusionMood? = null
 
-    /** 復帰時の自動LOADでは挨拶を繰り返さない。未ロード時はSDKを初期化しない。 */
-    fun attach(scope: CoroutineScope, mood: StateFlow<AvatarMood>) {
+    /** 完了通知の有無や購読開始の順序に依存せず、最初に利用可能になった時点で出迎える。 */
+    fun attach(scope: CoroutineScope, mood: StateFlow<AvatarMood>, previous: AvatarVisit?) {
         host = scope
-        scope.launch {
-            memory.workCompleted.collect { source ->
-                request(SpeechRequest(trigger = source.topic, mood = mood.value.mood, source = source))
-            }
-        }
         scope.launch {
             monitor.state.collect { state ->
                 if (state.phase != EnginePhase.ONLINE && !state.avatarGenerating) {
                     discard("エンジンの状態が変化")
                 }
+                if (!greeted && state.phase == EnginePhase.ONLINE && state.error == null) {
+                    request(SpeechRequest(trigger = AvatarTopic.GREETING, mood = mood.value.mood, previous = previous))
+                }
             }
         }
-    }
-
-    fun greet(previous: AvatarVisit?, mood: FusionMood) {
-        if (greeted) return
-        this.previous = previous
-        greeted = request(SpeechRequest(trigger = AvatarTopic.GREETING, mood = mood, previous = previous))
-    }
-
-    /** 初回の手動LOADで初めて話せる場合も、同じ起動中に二度出迎えない。 */
-    fun onLoaded(mood: FusionMood) {
-        greet(previous, mood)
+        scope.launch {
+            memory.workCompleted.collect { source ->
+                request(SpeechRequest(trigger = source.topic, mood = mood.value.mood, source = source))
+            }
+        }
     }
 
     fun detach() {
@@ -90,15 +82,33 @@ internal class AvatarSpeech @Inject constructor(
         if (request.trigger == AvatarTopic.TAP && lastReply?.let { now - it < REPLY_INTERVAL_MS } == true) {
             return false
         }
+        // ONLINEの通知より先にタップが届いても、最初の推論は挨拶にする。
+        if (!greeted && request.trigger != AvatarTopic.GREETING) return false
+        if (request.trigger == AvatarTopic.GREETING) greeted = true
+        if (BuildConfig.DEBUG) {
+            trace = AvatarInference(
+                trigger = request.trigger.name,
+                mood = request.mood.name,
+                system = "",
+                prompt = "",
+            )
+            update("PREPARING", "記憶の取得")
+        }
         job = scope.launch {
             try {
                 generate(request)
             } catch (cancelled: CancellationException) {
                 update("CANCELLED", "操作または画面状態による中止")
                 throw cancelled
-            } catch (_: Exception) {
-                // SDK例外に含まれ得るプロンプトや記録をログや永続状態に出さない。
-                update("FAILED", "情報取得または推論に失敗")
+            } catch (failure: Exception) {
+                // 例外本文にはプロンプトや記録を含み得るため、処理段階と型だけを表示する。
+                val stage = trace?.reason ?: "推論"
+                if (BuildConfig.DEBUG) {
+                    // 例外本文を含めず、RoomやSDK内の失敗箇所を追えるようにする。
+                    val frames = failure.stackTrace.take(6).joinToString("\n")
+                    Log.w(TAG, "${failure.javaClass.simpleName}\n$frames")
+                }
+                update("FAILED", "${stage}に失敗（${failure.javaClass.simpleName}）")
             }
         }
         return true
@@ -106,14 +116,20 @@ internal class AvatarSpeech @Inject constructor(
 
     private suspend fun generate(request: SpeechRequest) {
         val engine = monitor.state.value
-        trace = null
         val context = memory.context(
             now = System.currentTimeMillis(),
             related = request.trigger,
             includeRecords = request.retryable,
         )
-        if (monitor.state.value !== engine) return
-        if (request.source != null && !memory.valid(request.source)) return
+        if (request.source != null && !memory.valid(request.source)) {
+            update("DISCARDED", "記録が変化")
+            return
+        }
+        if (monitor.state.value !== engine) {
+            update("CANCELLED", "準備中にエンジンの状態が変化")
+            return
+        }
+        update("PREPARING", "プロンプトの作成")
         val attempts = if (request.retryable) 2 else 1
         repeat(attempts) { index ->
             val prompt = builder.build(
@@ -223,5 +239,13 @@ internal class AvatarSpeech @Inject constructor(
         val next = trace?.copy(status = status, reason = reason) ?: return
         trace = next
         monitor.trace(next)
+        if (BuildConfig.DEBUG) {
+            val timing = next.result?.let { " first=${it.firstOutputMs}ms total=${it.elapsedMs}ms" }.orEmpty()
+            Log.d(TAG, "${next.trigger} $status retry=${next.retry}$timing ${reason.orEmpty()}")
+        }
+    }
+
+    private companion object {
+        const val TAG = "AvatarSpeech"
     }
 }

@@ -155,7 +155,7 @@ Pixel 10a エミュレータ（ソフトウェア描画、1080×2424、リリー
 
 #### 8B 実装と確認結果
 
-- [長期記憶](../app/src/main/java/jp/hotdrop/orion/data/local/entity/AvatarHistory.kt)は開発中の orion.db のバージョン4に含める。バージョン3以前からは3→4で既存のSignal・Focusの件数を引き継ぐ。変更前の開発版4や試作版5からの上書き更新は対象外とし、新規インストールで確認する。[期限付き記憶](../app/src/main/java/jp/hotdrop/orion/data/local/AvatarJournal.kt)はバックアップ対象外に分離。期限を過ぎると参照から外し、認証後の復帰、前面での日付変更、発言の保存時に整理する。
+- [長期記憶](../app/src/main/java/jp/hotdrop/orion/data/local/entity/AvatarHistory.kt)は開発中の orion.db のバージョン4に含める。バージョン3以前からは3→4で既存のSignal・Focusの件数を引き継ぐ。変更前の開発版4や試作版5からの上書き更新は対象外とし、アンインストール後の新規インストールで確認する。[デバッグ版](../app/src/debug/AndroidManifest.xml)はクラウドバックアップと復元を無効にし、旧形式のDBが自動復元されるのを防ぐ。リリース版のバックアップ設定は維持する。[期限付き記憶](../app/src/main/java/jp/hotdrop/orion/data/local/AvatarJournal.kt)はバックアップ対象外に分離。期限を過ぎると参照から外し、認証後の復帰、前面での日付変更、発言の保存時に整理する。
 - [発言候補の取得](../app/src/main/java/jp/hotdrop/orion/data/AvatarMemoryRepository.kt)では直近3件のレポートから明示的なH1を取り、最近のKeyword最大100件から頻出する上位5語を選ぶ。出典の種類・ID・更新時刻で古い発言を除外する。[思い出の選択](../app/src/main/java/jp/hotdrop/orion/model/AvatarMemory.kt)では直近1時間に話した話題を避け、関連度、感情と経過時間で重みを変える。
 - 8Cで使う際は、認証後の発言機会に候補を取得する。記録由来の生成文には出典を引き継ぎ、実際に全文を表示したときだけ生成した発言として記憶する。8Aの定型文は初めて自分の言葉で話した日には数えない。
 - Kotlinコンパイル、デバッグビルド、単体テスト56件、Pixel 10aエミュレータでAndroidTest 18件が成功。移行、DBの再オープン、期限、記録変更、累計、期限付きDBが空でも長期記憶が残ることを確認。復号中・全文・SYSTEMのCompose Previewを描画確認した。
@@ -171,7 +171,9 @@ Pixel 10a エミュレータ（ソフトウェア描画、1080×2424、リリー
 
 #### デバッグ版での確認方法
 
-SYSTEMでモデルをLOADし、画面下の [AVATAR INFERENCE](../app/src/main/java/jp/hotdrop/orion/ui/system/AvatarInferencePanel.kt) を見る。SYSTEM PROMPT、USER PROMPT、RAW RESPONSEは個別に開閉できる。「COPY ALL」で表示中の試行を、閉じている項目も含めてプレーンテキストで一括コピーできる。推論中は未取得の項目を明示する。記録の見出しやKeywordsが含まれることがあるため、共有前に貼り付け内容を確認する。直近の試行だけをメモリに保持し、再生成時は最後の送信内容とRETRYを示す。発言として表示した一言は8Bの記憶規則に従う。
+認証後、前面で最初にONLINEになった時点（既にONLINEの場合は前面開始時）に、手動・自動LOAD共通で挨拶を開始する。挨拶開始後は同じ起動中の復帰や再LOADで繰り返さない。
+
+SYSTEMでモデルをLOADし、画面下の [AVATAR INFERENCE](../app/src/main/java/jp/hotdrop/orion/ui/system/AvatarInferencePanel.kt) を見る。GREETINGのPREPARING（記憶取得と指示作成）からGENERATINGへの遷移を確認する。準備が速い場合は途中の表示を飛ばす。FAILEDなら処理段階と例外の種類を確認する。デバッグ版ではLogcatのタグ `AvatarSpeech` で各段階、再試行、処理時間、失敗時のスタック先頭を追える。プロンプト、生成文、例外本文は出力しない。SYSTEM PROMPT、USER PROMPT、RAW RESPONSEは個別に開閉できる。「COPY ALL」で表示中の試行を、閉じている項目も含めてプレーンテキストで一括コピーできる。推論中は未取得の項目を明示する。記録の見出しやKeywordsが含まれることがあるため、共有前に貼り付け内容を確認する。直近の試行だけをメモリに保持し、再生成時は最後の送信内容とRETRYを示す。発言として表示した一言は8Bの記憶規則に従う。
 
 - TRIGGER、MOOD、TOPICで発言のきっかけ、生成開始時の気分、採用候補を確認する。FIRSTとTOTALはその試行の初回出力と生成全体のミリ秒。
 - GENERATING → PENDING → DISPLAYING → ACCEPTEDは推論、表示待ち、復号中、全文表示を示す。REJECTEDは応答の不備、DISCARDEDは状況変化や表示中断、CANCELLEDは推論中止、FAILEDはエラー。状態の下に理由を表示する。

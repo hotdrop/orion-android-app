@@ -184,8 +184,9 @@ internal class DefaultLocalLlmRepository(
             throw IllegalStateException("推論ライブラリを読み込めません。", failure)
         } finally {
             try {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    refresh()
+                // ONLINEの通知から解錠までにメインスレッドへの復帰待ちを挟まない。
+                withContext(NonCancellable) {
+                    mutableState.value = withContext(Dispatchers.IO) { refreshedState() }
                     if (succeeded && notify) monitor.finish(phase)
                 }
             } finally {
@@ -200,7 +201,7 @@ internal class DefaultLocalLlmRepository(
         mutableState.value = state.value.copy(error = "${phase.name} 失敗　$reason")
     }
 
-    private fun refresh() {
+    private fun refreshedState(): EngineState {
         val model = try {
             files.info()
         } catch (failure: Exception) {
@@ -212,7 +213,7 @@ internal class DefaultLocalLlmRepository(
             model != null -> EnginePhase.STANDBY
             else -> EnginePhase.OFFLINE
         }
-        mutableState.value = state.value.copy(
+        return state.value.copy(
             avatarGenerating = false,
             model = model,
             phase = phase,

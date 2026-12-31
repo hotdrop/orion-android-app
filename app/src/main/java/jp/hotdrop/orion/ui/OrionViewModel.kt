@@ -51,7 +51,6 @@ class OrionViewModel @Inject internal constructor(
             engine.completions.collect { operation ->
                 if (operation == EnginePhase.LOADING) {
                     memory.awaken(System.currentTimeMillis())
-                    speech.onLoaded(mood.value.mood)
                 }
             }
         }
@@ -60,14 +59,10 @@ class OrionViewModel @Inject internal constructor(
     /** 認証前は利用に数えない。前面の間だけ日付変更と期限切れを反映する。 */
     suspend fun foreground(): Unit = coroutineScope {
         val now = System.currentTimeMillis()
-        speech.attach(this, mood)
+        val previous = avatarStore.beginVisit(now)
+        speech.attach(this, mood, previous)
         try {
-            val previous = avatarStore.beginVisit(now)
-            launch {
-                autoLoad.resume()
-                delay(1_050L)
-                speech.greet(previous, mood.value.mood)
-            }
+            launch { autoLoad.resume() }
             while (true) {
                 memory.visit(System.currentTimeMillis())
                 val zone = ZoneId.systemDefault()
