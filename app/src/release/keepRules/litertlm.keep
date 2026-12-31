@@ -1,0 +1,6 @@
+# LiteRT-LM 0.21.0 の nativeSendMessageAsync が実装クラスのメソッドを名前と型で検索する。
+-keepclassmembers class * implements com.google.ai.edge.litertlm.LiteRtLmJni$JniMessageCallback {
+    public void onMessage(java.lang.String);
+    public void onDone(java.lang.String);
+    public void onError(int, java.lang.String);
+}
