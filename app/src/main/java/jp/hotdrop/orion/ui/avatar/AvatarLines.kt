@@ -2,6 +2,7 @@ package jp.hotdrop.orion.ui.avatar
 
 import jp.hotdrop.orion.model.AvatarTopic
 
+private const val MAX_SPEECH_LENGTH = 140
 internal const val INPUT_PAUSE_MS = 30_000L
 internal const val REPLY_INTERVAL_MS = 15_000L
 
@@ -49,7 +50,14 @@ internal data class ParsedSpeech(
     val choice: SpeechChoice? = null,
     val text: String = "",
     val reason: SpeechRejection? = null,
-)
+) {
+    /** 上限の調整に使うため、長さの判定対象となった本文の文字数だけを添える。 */
+    val rejectionLabel: String?
+        get() = when (reason) {
+            SpeechRejection.LONG -> "${reason.label}（${text.length}文字、上限${MAX_SPEECH_LENGTH}文字）"
+            else -> reason?.label
+        }
+}
 
 private val kana = Regex("[ぁ-んァ-ン]")
 private val invalid = Regex("""[|｜{}<>\r\n]|^(候補|話題|出力|回答|セリフ|資料|場面|現在|説明|指示|一言)\s*[:：]|https?://|\p{So}""")
@@ -71,7 +79,7 @@ internal fun AvatarPrompt.parse(raw: String, recent: List<String>): ParsedSpeech
     val normalized = text.replace(separators, "")
     val reason = when {
         text.isBlank() -> SpeechRejection.EMPTY
-        text.length > 80 -> SpeechRejection.LONG
+        text.length > MAX_SPEECH_LENGTH -> SpeechRejection.LONG
         !kana.containsMatchIn(text) -> SpeechRejection.LANGUAGE
         invalid.containsMatchIn(text) -> SpeechRejection.FORMAT
         recent.any { it.replace(separators, "") == normalized } -> SpeechRejection.DUPLICATE

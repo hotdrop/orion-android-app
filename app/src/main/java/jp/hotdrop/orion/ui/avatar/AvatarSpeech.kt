@@ -158,7 +158,7 @@ internal class AvatarSpeech @Inject constructor(
             trace = trace?.copy(result = result, topic = label)
             val reason = parsed.reason
             if (reason != null) {
-                update("REJECTED", reason.label)
+                update("REJECTED", parsed.rejectionLabel)
                 if (!request.shouldRetry(reason, retryCount = index)) return
                 retry = reason
                 return@repeat

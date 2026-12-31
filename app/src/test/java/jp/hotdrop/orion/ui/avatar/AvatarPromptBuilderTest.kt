@@ -109,15 +109,25 @@ class AvatarPromptBuilderTest {
     }
 
     @Test
-    fun rejectsEmptyForeignLongAndRepeatedOutputWithoutTruncatingNaturalSentences() {
+    fun rejectsEmptyForeignAndRepeatedOutput() {
         val prompt = build(AvatarTopic.TAP)
-        for (bad in listOf("", "Hello!", "一言\n説明", "あ".repeat(100), "ひとつ！", "説明：こんにちは")) {
+        for (bad in listOf("", "Hello!", "一言\n説明", "ひとつ！", "説明：こんにちは")) {
             assertTrue(bad, prompt.parse(bad, context.recentWords).reason != null)
         }
-        assertEquals(SpeechRejection.LONG, prompt.parse("あ".repeat(81), emptyList()).reason)
-        val text = "いつか".repeat(26) + "ね。"
-        assertEquals(text, prompt.parse(text, emptyList()).text)
-        assertNull(prompt.parse(text, emptyList()).reason)
+    }
+
+    @Test
+    fun lengthLimitAppliesToSpeechWithoutTopicOrQuotes() {
+        val prompt = build(AvatarTopic.IDLE)
+        for (length in listOf(81, 100, 140)) {
+            val text = "あ".repeat(length)
+            val reply = prompt.parse("A|「$text」", emptyList())
+            assertEquals(text, reply.text)
+            assertNull(reply.reason)
+        }
+        val long = build(AvatarTopic.TAP).parse("あ".repeat(141), emptyList())
+        assertEquals(SpeechRejection.LONG, long.reason)
+        assertEquals("一言として長すぎる（141文字、上限140文字）", long.rejectionLabel)
     }
 
     @Test

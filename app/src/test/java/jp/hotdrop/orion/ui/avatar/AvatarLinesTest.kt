@@ -27,7 +27,7 @@ class AvatarLinesTest {
     fun readingTimeIsTenSecondsRegardlessOfLength() {
         assertEquals(10_000L, AvatarLine("はい。", 0L).displayMs)
         assertEquals(10_000L, AvatarLine("あ".repeat(30), 0L).displayMs)
-        assertEquals(10_000L, AvatarLine("あ".repeat(80), 0L).displayMs)
+        assertEquals(10_000L, AvatarLine("あ".repeat(140), 0L).displayMs)
     }
 
     @Test

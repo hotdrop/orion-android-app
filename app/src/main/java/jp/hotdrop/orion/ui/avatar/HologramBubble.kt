@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -151,21 +153,23 @@ internal fun HologramBubble(
             fontSize = 16.sp,
             lineHeight = 23.sp,
             onTextLayout = { bounds = it },
-            modifier = Modifier.drawWithContent {
-                drawContent()
-                val result = bounds ?: return@drawWithContent
-                for (index in letters until line.text.length) {
-                    val box = result.getBoundingBox(index)
-                    drawRect(OrionPanel, box.topLeft, box.size)
-                    val noise = (index * 7 + letters * 3) % 11
-                    drawRect(
-                        color = accent,
-                        topLeft = Offset(box.left, box.top + box.height * (0.25f + noise * 0.03f)),
-                        size = Size(box.width * 0.82f, box.height * 0.24f),
-                        alpha = 0.3f + noise * 0.05f,
-                    )
-                }
-            },
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .drawWithContent {
+                    drawContent()
+                    val result = bounds ?: return@drawWithContent
+                    for (index in letters until line.text.length) {
+                        val box = result.getBoundingBox(index)
+                        drawRect(OrionPanel, box.topLeft, box.size)
+                        val noise = (index * 7 + letters * 3) % 11
+                        drawRect(
+                            color = accent,
+                            topLeft = Offset(box.left, box.top + box.height * (0.25f + noise * 0.03f)),
+                            size = Size(box.width * 0.82f, box.height * 0.24f),
+                            alpha = 0.3f + noise * 0.05f,
+                        )
+                    }
+                },
         )
     }
 }
@@ -198,6 +202,25 @@ private fun FullReplyPreview() {
                 line = AvatarLine("プレビュー用の発言を表示しています。", 0L),
                 mood = FusionMood.CALM,
                 center = Offset(100f, 90f),
+                diameter = 280f,
+                footer = 0f,
+                system = false,
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 640)
+@Preview(widthDp = 320, heightDp = 280, fontScale = 1.5f)
+@Composable
+private fun LongReplyPreview() {
+    OrionTheme {
+        Box(Modifier.fillMaxSize().background(OrionDeepNavy)) {
+            HologramBubble(
+                line = AvatarLine("長い発言の折り返しとスクロールを確認します。".repeat(7).take(140), 0L),
+                mood = FusionMood.CALM,
+                center = Offset(500f, 100f),
                 diameter = 280f,
                 footer = 0f,
                 system = false,
