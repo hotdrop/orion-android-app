@@ -9,7 +9,7 @@ import java.io.File
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 
-/** CPUでの短文診断に限定し、生成チャンク数をトークン数として扱わない。 */
+/** CPUで短文を生成する。生成チャンク数をトークン数として扱わない。 */
 internal class LiteRtEngine : InferenceEngine {
     private var engine: Engine? = null
 
@@ -52,10 +52,11 @@ internal class LiteRtEngine : InferenceEngine {
                 conversation.cancelProcess()
                 throw cancelled
             }
+            val elapsed = start.elapsedNow().inWholeMilliseconds
             return InferenceResult(
-                text = output.toString().trim(),
-                firstOutputMs = checkNotNull(first) { "出力がありません。" },
-                elapsedMs = start.elapsedNow().inWholeMilliseconds,
+                text = output.toString(),
+                firstOutputMs = first ?: elapsed,
+                elapsedMs = elapsed,
             )
         }
     }

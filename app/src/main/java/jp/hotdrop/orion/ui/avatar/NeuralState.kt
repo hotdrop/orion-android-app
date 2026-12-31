@@ -7,6 +7,7 @@ import jp.hotdrop.orion.data.llm.EngineState
 internal data class NeuralState(
     val phase: EnginePhase = EnginePhase.OFFLINE,
     val warning: Boolean = false,
+    val waiting: Boolean = false,
 ) {
     constructor(state: EngineState) : this(phase = state.phase, warning = state.error != null)
 
@@ -16,6 +17,7 @@ internal data class NeuralState(
     val description: String
         get() = buildString {
             if (phase != EnginePhase.OFFLINE) append("、エンジン ${phase.name}")
+            if (waiting) append("、発言待ち")
             if (warning) append("、エラー。SYSTEMで詳細を確認")
         }
 }

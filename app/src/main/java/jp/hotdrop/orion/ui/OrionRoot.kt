@@ -39,6 +39,7 @@ import jp.hotdrop.orion.navigation.OrionNavHost
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
 import jp.hotdrop.orion.navigation.navigateToTopLevel
 import jp.hotdrop.orion.ui.avatar.AvatarLayer
+import jp.hotdrop.orion.ui.avatar.AvatarSpeech
 import jp.hotdrop.orion.ui.avatar.AvatarStage
 import jp.hotdrop.orion.ui.avatar.LocalAvatarStage
 import jp.hotdrop.orion.ui.components.OrionBottomNavigation
@@ -70,6 +71,7 @@ fun OrionRoot(
         avatarPosition = if (unlocked) position else null,
         mood = mood.mood,
         engine = viewModel.engine,
+        speech = viewModel.speech,
         onEvent = viewModel::react,
         onAvatarDrop = viewModel::moveAvatar,
         selectedDestination = selectedDestination,
@@ -88,6 +90,7 @@ internal fun OrionAppShell(
     onDestinationSelected: (OrionTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
     engine: EngineMonitor? = null,
+    speech: AvatarSpeech? = null,
     navHost: @Composable (NavHostController, Modifier) -> Unit = { navController, contentModifier ->
         OrionNavHost(
             navController = navController,
@@ -121,7 +124,7 @@ internal fun OrionAppShell(
     }
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
-    val stage = remember(onEvent) { AvatarStage(onEvent) }
+    val stage = remember(onEvent, speech) { AvatarStage(speech, onEvent) }
     SideEffect {
         stage.mood = mood
         stage.unlocked = avatarPosition != null

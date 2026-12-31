@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.data.llm.LocalLlmRepository
 import jp.hotdrop.orion.data.llm.runEngineCommand
 import kotlinx.coroutines.Job
@@ -18,8 +19,10 @@ internal enum class SystemAction {
 @HiltViewModel
 class SystemViewModel @Inject constructor(
     private val repository: LocalLlmRepository,
+    monitor: EngineMonitor,
 ) : ViewModel() {
     val state = repository.state
+    internal val inference = monitor.inference
     private var operation: Job? = null
 
     fun install(uri: Uri) {
@@ -38,7 +41,7 @@ class SystemViewModel @Inject constructor(
     }
 
     private fun execute(block: suspend () -> Unit) {
-        if (operation?.isActive == true || state.value.busy) return
+        if (operation?.isActive == true || (state.value.busy && !state.value.avatarGenerating)) return
         operation = viewModelScope.launch {
             runEngineCommand(block)
         }

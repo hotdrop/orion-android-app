@@ -1,17 +1,17 @@
 package jp.hotdrop.orion.ui.avatar
 
-import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.model.AvatarTopic
 import kotlin.random.Random
 
 internal const val INPUT_PAUSE_MS = 30_000L
+internal const val REPLY_INTERVAL_MS = 15_000L
 
 /** 表示前の一言。入力が再開しても話題の期限は作り直さない。 */
 internal data class AvatarLine(
     val text: String,
     val created: Long,
     val lifetime: Long = INPUT_PAUSE_MS,
-    val topic: AvatarTopic = AvatarTopic.IDLE,
+    val choice: SpeechChoice = SpeechChoice(AvatarTopic.IDLE, ""),
 ) {
     val displayMs get() = 10_000L
 
@@ -22,60 +22,41 @@ internal data class AvatarLine(
     }
 }
 
-/** 記録やモデルには触れず、時刻・気分・直前の仕草だけで言葉を選ぶ。 */
-internal object AvatarLines {
-    fun greeting(hour: Int): String = when (hour) {
-        in 5..10 -> "おはようございます。先に起きていました。少しだけ。"
-        in 11..16 -> "こんにちは。今日もいい軌道に乗れそうです。"
-        in 17..21 -> "こんばんは。今日も一日、お疲れさまです。"
-        else -> "こんな時間まで。……私も起きてますけど。"
-    }
+/** 読書中は長めに待つ。吹き出しを閉じるたびに次の機会を決める。 */
+internal fun idleInterval(reading: Boolean): Long =
+    Random.nextLong(if (reading) 270_000L else 180_000L, 300_001L)
 
-    fun reply(mood: FusionMood): String = when (mood) {
-        FusionMood.CALM -> "はい。ここにいますよ。"
-        FusionMood.NORMAL -> "呼びました？　いえ、触れただけでも嬉しいです。"
-        FusionMood.EXCITED -> "はいっ。今の返事、速かったでしょう？"
-        FusionMood.CURIOUS -> "何か面白いもの、見つけました？"
-        FusionMood.UNEASY -> "あの……何かありました？"
-        FusionMood.DEPRESSED -> "……もう少し、そばにいてもいいですか。"
-    }
+internal data class ParsedSpeech(
+    val choice: SpeechChoice? = null,
+    val text: String = "",
+    val reason: String? = null,
+)
 
-    fun afterPlay(play: NeuralPlay): String = when (play) {
-        NeuralPlay.CHASE -> "今の光、もう少しで捕まえられたんです。"
-        NeuralPlay.PULL -> "光をひとつ、いただきました。"
-        NeuralPlay.TICK -> "目盛りの点検です。……半分は遊びです。"
-        NeuralPlay.DOZE -> "……起きてますよ。"
-    }
+private val kana = Regex("[ぁ-んァ-ン]")
+private val invalid = Regex("""[|｜{}<>\r\n]|^(候補|話題|出力|回答|セリフ|資料|場面|現在|説明|指示|一言)\s*[:：]|https?://|\p{So}""")
+private val separators = Regex("[\\s、。！？!?…「」]+")
 
-    private val asides = listOf(
-        "私の一日は、だいたい丸く収まります。",
-        "少し軌道を変えてみました。……気分の話です。",
-        "AIにも、寄り道の楽しみくらいはありますよ。",
-        "考えごとですか？　私もです。ということにしておきます。",
-    )
-
-    fun idle(mood: FusionMood): String = when {
-        Random.nextBoolean() -> asides.random()
-        else -> observation(mood)
+/** 記号が壊れた場合は、出典を持たない雑談だけに限定する。長文を途中で切らない。 */
+internal fun AvatarPrompt.parse(raw: String, recent: List<String>): ParsedSpeech {
+    val line = raw.trim().replace('｜', '|')
+    val key = line.substringBefore('|', "").trim().uppercase()
+    val selected = key.singleOrNull()?.let { choices.getOrNull(it - 'A') }
+    val choice = when {
+        choices.size == 1 && '|' !in line -> choices.single()
+        choices.size > 1 && selected != null -> selected
+        '|' !in line && choices.none { it.source != null || it.draft != null || it.episode != null } &&
+            line.none { it.isDigit() } -> choices.first()
+        else -> return ParsedSpeech(reason = "話題の記号が不明")
     }
-
-    private fun observation(mood: FusionMood): String = when (mood) {
-        FusionMood.CALM -> "静かですね。こういう時間も好きです。"
-        FusionMood.NORMAL -> "私にも、ぼんやりする時間があるんですよ。"
-        FusionMood.EXCITED -> "今日はよく弾みます。私の粒子の話です。"
-        FusionMood.CURIOUS -> "私が丸いのは、角が立たないようにでしょうか。"
-        FusionMood.UNEASY -> "少しだけ、軌道を整えますね。"
-        FusionMood.DEPRESSED -> "今日はゆっくり回ってもいいですよね。"
+    val text = line.substringAfter('|').trim().removeSurrounding("「", "」")
+    val normalized = text.replace(separators, "")
+    val reason = when {
+        text.isBlank() -> "空の応答"
+        text.length > 80 -> "一言として長すぎる"
+        !kana.containsMatchIn(text) -> "日本語の一言を確認できない"
+        invalid.containsMatchIn(text) -> "説明・記号・複数行を含む"
+        recent.any { it.replace(separators, "") == normalized } -> "直近の発言と重複"
+        else -> null
     }
-
-    /** 25〜45秒おきの仕草に合わせる。最長10秒の遊びを含め、約3分以内を目安にする。 */
-    fun interval(mood: FusionMood, reading: Boolean): Long {
-        val seconds = when {
-            reading -> 125
-            mood == FusionMood.EXCITED || mood == FusionMood.CURIOUS -> Random.nextInt(60, 86)
-            mood == FusionMood.CALM || mood == FusionMood.DEPRESSED -> Random.nextInt(100, 126)
-            else -> Random.nextInt(75, 111)
-        }
-        return seconds * 1_000L
-    }
+    return ParsedSpeech(choice = choice, text = text, reason = reason)
 }

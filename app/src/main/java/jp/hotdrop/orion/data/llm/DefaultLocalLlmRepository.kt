@@ -6,7 +6,12 @@ import kotlin.time.measureTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,6 +31,9 @@ internal class DefaultLocalLlmRepository(
     override val state = monitor.state
     private val lock = Mutex()
     private var loaded = false
+
+    @Volatile
+    private var speech: Job? = null
 
     suspend fun restore() = operation(EnginePhase.CHECKING) {
         files.recover()
@@ -124,13 +132,16 @@ internal class DefaultLocalLlmRepository(
             systemPrompt = "日本語で一文だけ答えてください。",
             prompt = "オリオン座の三つ星について短く説明してください。",
         )
+        check(result.text.isNotBlank()) { "出力がありません。" }
         mutableState.value = state.value.copy(diagnostic = result)
     }
 
-    override suspend fun generate(systemPrompt: String, prompt: String) =
-        operation(EnginePhase.GENERATING) {
+    /** 発言は割り込み可能な子ジョブに限定し、呼び出し元や診断を巻き込まない。 */
+    override suspend fun generate(systemPrompt: String, prompt: String) = coroutineScope {
+        operation(EnginePhase.GENERATING, notify = false, avatar = true) {
             infer(systemPrompt = systemPrompt, prompt = prompt)
         }
+    }
 
     private suspend fun infer(systemPrompt: String, prompt: String): InferenceResult {
         check(loaded) { "先にLOADしてください。" }
@@ -143,16 +154,21 @@ internal class DefaultLocalLlmRepository(
     private suspend fun <T> operation(
         phase: EnginePhase,
         notify: Boolean = true,
+        avatar: Boolean = false,
         block: suspend () -> T,
     ): T {
+        // SDKが会話を閉じるまではロックを解放しない。待機中もメインスレッドは塞がない。
+        if (!avatar) speech?.cancelAndJoin()
         check(lock.tryLock()) { "別の処理を実行中です。" }
         var succeeded = false
         try {
+            if (avatar) speech = currentCoroutineContext().job
             val initial = state.value
             mutableState.value = initial.copy(
                 phase = phase,
                 copiedBytes = 0,
-                diagnostic = if (phase == EnginePhase.GENERATING) null else initial.diagnostic,
+                avatarGenerating = avatar,
+                diagnostic = if (!avatar && phase == EnginePhase.GENERATING) null else initial.diagnostic,
                 error = null,
             )
             val result = withContext(Dispatchers.IO) { block() }
@@ -161,10 +177,10 @@ internal class DefaultLocalLlmRepository(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            report(state.value.phase, failure)
+            if (!avatar) report(state.value.phase, failure)
             throw failure
         } catch (failure: LinkageError) {
-            report(state.value.phase, failure)
+            if (!avatar) report(state.value.phase, failure)
             throw IllegalStateException("推論ライブラリを読み込めません。", failure)
         } finally {
             try {
@@ -173,6 +189,7 @@ internal class DefaultLocalLlmRepository(
                     if (succeeded && notify) monitor.finish(phase)
                 }
             } finally {
+                if (avatar) speech = null
                 lock.unlock()
             }
         }
@@ -196,6 +213,7 @@ internal class DefaultLocalLlmRepository(
             else -> EnginePhase.OFFLINE
         }
         mutableState.value = state.value.copy(
+            avatarGenerating = false,
             model = model,
             phase = phase,
             cacheBytes = files.cacheBytes(),

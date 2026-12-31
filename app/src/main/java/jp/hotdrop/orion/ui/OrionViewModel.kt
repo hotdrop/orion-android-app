@@ -9,7 +9,6 @@ import java.time.ZoneId
 import javax.inject.Inject
 import jp.hotdrop.orion.data.AvatarMemoryRepository
 import jp.hotdrop.orion.data.AvatarStore
-import jp.hotdrop.orion.data.AvatarVisit
 import jp.hotdrop.orion.data.llm.EngineAutoLoad
 import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.data.llm.EnginePhase
@@ -18,6 +17,7 @@ import jp.hotdrop.orion.model.AvatarMood
 import jp.hotdrop.orion.model.AvatarPosition
 import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
+import jp.hotdrop.orion.ui.avatar.AvatarSpeech
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class OrionViewModel @Inject constructor(
+class OrionViewModel @Inject internal constructor(
+    internal val speech: AvatarSpeech,
     private val savedStateHandle: SavedStateHandle,
     private val avatarStore: AvatarStore,
     private val memory: AvatarMemoryRepository,
@@ -48,20 +49,25 @@ class OrionViewModel @Inject constructor(
         }
         viewModelScope.launch {
             engine.completions.collect { operation ->
-                if (operation == EnginePhase.LOADING) memory.awaken(System.currentTimeMillis())
+                if (operation == EnginePhase.LOADING) {
+                    memory.awaken(System.currentTimeMillis())
+                    speech.onLoaded(mood.value.mood)
+                }
             }
         }
     }
 
-    internal var previousVisit: AvatarVisit? = null
-        private set
-
     /** 認証前は利用に数えない。前面の間だけ日付変更と期限切れを反映する。 */
     suspend fun foreground(): Unit = coroutineScope {
         val now = System.currentTimeMillis()
-        launch { autoLoad.resume() }
-        previousVisit = avatarStore.beginVisit(now)
+        speech.attach(this, mood)
         try {
+            val previous = avatarStore.beginVisit(now)
+            launch {
+                autoLoad.resume()
+                delay(1_050L)
+                speech.greet(previous, mood.value.mood)
+            }
             while (true) {
                 memory.visit(System.currentTimeMillis())
                 val zone = ZoneId.systemDefault()
@@ -70,6 +76,7 @@ class OrionViewModel @Inject constructor(
                 delay(remaining.coerceAtLeast(1L))
             }
         } finally {
+            speech.detach()
             val end = System.currentTimeMillis()
             avatarStore.endVisit(now = end, mood = mood.value.at(end))
         }
@@ -82,9 +89,16 @@ class OrionViewModel @Inject constructor(
         val next = before.react(event, now)
         when {
             event is AvatarEvent.Spoken -> viewModelScope.launch {
-                memory.spoken(now = now, topic = event.topic, words = event.words)
+                memory.spoken(
+                    now = now,
+                    topic = event.topic,
+                    words = event.words,
+                    source = event.source,
+                    generated = true,
+                )
             }
             event == AvatarEvent.Resonate -> viewModelScope.launch {
+                speech.beforeResonance = before.mood
                 memory.resonate(now = now, mood = before.mood, manual = before.manual)
             }
             event is AvatarEvent.Tap && next.mood != before.mood -> viewModelScope.launch {

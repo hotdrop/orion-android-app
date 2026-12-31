@@ -23,6 +23,8 @@ import jp.hotdrop.orion.model.parseReport
 import jp.hotdrop.orion.model.recall
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -50,6 +52,8 @@ class AvatarMemoryRepository @Inject constructor(
     private val entries = journal.entries()
     private val history = database.avatarHistoryDao()
     private val lock = Mutex()
+    private val completed = MutableSharedFlow<AvatarSource>(extraBufferCapacity = 1)
+    internal val workCompleted = completed.asSharedFlow()
 
     /** 記憶の失敗で保存済みの作業を失敗扱いにしない。利用者の記録をログに含めない。 */
     private suspend fun remember(block: suspend () -> Unit) {
@@ -105,6 +109,9 @@ class AvatarMemoryRepository @Inject constructor(
                 ),
             )
         }
+        if (source.topic == AvatarTopic.SIGNAL || source.topic == AvatarTopic.FOCUS) {
+            completed.tryEmit(source)
+        }
     }
 
     /** 全文表示した一言のみ記憶する。実際の出来事と発言した話題は別に扱う。 */
@@ -128,7 +135,7 @@ class AvatarMemoryRepository @Inject constructor(
         }
     }
 
-    private suspend fun valid(source: AvatarSource): Boolean {
+    internal suspend fun valid(source: AvatarSource): Boolean {
         val version = when (source.topic) {
             AvatarTopic.SIGNAL -> history.signalVersion(source.id.toLong())
             AvatarTopic.FOCUS -> history.focusVersion(source.id.toLong())
@@ -138,15 +145,33 @@ class AvatarMemoryRepository @Inject constructor(
         return version == source.version
     }
 
+    /** 表示直前に必要な数値だけを検証する。Markdownの再解析や話題の再抽選はしない。 */
+    internal suspend fun stillCurrent(
+        source: AvatarSource?,
+        unread: Int?,
+        todaySignals: Int?,
+        draft: Boolean?,
+        resonances: Long?,
+        now: Long,
+    ): Boolean = database.withTransaction {
+        val start = day(now).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        (source == null || valid(source)) &&
+            (unread == null || unread == history.unread()) &&
+            (todaySignals == null || todaySignals == history.todaySignals(start = start, now = now)) &&
+            (draft == null || draft == history.hasDraft()) &&
+            (resonances == null || resonances == history.history()?.resonances)
+    }
+
     /** 呼び出しごとに現在の記録を照合する。Markdownの解析ではRoomの書き込みを待たせない。 */
     internal suspend fun context(
         now: Long,
         related: AvatarTopic? = null,
+        includeRecords: Boolean = true,
     ): AvatarContext = withContext(Dispatchers.Default) {
         val start = day(now).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val rows = entries.available(now = now, episodes = now - EPISODE_MS, speech = now - HOUR_MS)
         val headings = mutableMapOf<AvatarSource, String>()
-        for (id in history.latestReports()) {
+        for (id in if (includeRecords) history.latestReports() else emptyList()) {
             val report = database.incomingIntelligenceDao().find(id) ?: continue
             val title = explicitHeading(parseReport(report.markdown)) ?: continue
             headings[AvatarSource(AvatarTopic.REPORT, id, report.updatedAt)] = title
@@ -168,7 +193,7 @@ class AvatarMemoryRepository @Inject constructor(
                 hasDraft = history.hasDraft(),
                 todayResonances = episodes.count { it.topic == AvatarTopic.RESONANCE && it.occurred >= start },
                 headings = headings.filterKeys { it in sources },
-                keywords = history.keywords(),
+                keywords = if (includeRecords) history.keywords() else emptyList(),
                 recentWords = speech.mapNotNull { it.words },
                 lastWork = episodes.firstOrNull { it.source != null && it.topic != AvatarTopic.READING },
                 memory = episodes.recall(

@@ -289,6 +289,7 @@ internal class NeuralPreviews : PreviewParameterProvider<NeuralSample> {
             yield(NeuralSample(NeuralState(phase, warning = true)))
         }
         val online = NeuralState(EnginePhase.ONLINE)
+        yield(NeuralSample(online.copy(waiting = true)))
         for (play in NeuralPlay.entries) {
             yield(NeuralSample(online, gesture = Gesture.PLAY, play = play))
         }
@@ -331,7 +332,7 @@ private fun SystemReplyPreview() {
             FusionPanel(active = false)
             val density = LocalDensity.current
             HologramBubble(
-                line = AvatarLine(AvatarLines.reply(FusionMood.NORMAL), 0L),
+                line = AvatarLine("プレビュー用の発言を表示しています。", 0L),
                 mood = FusionMood.NORMAL,
                 center = with(density) { Offset(180.dp.toPx(), 160.dp.toPx()) },
                 diameter = with(density) { 320.dp.toPx() },

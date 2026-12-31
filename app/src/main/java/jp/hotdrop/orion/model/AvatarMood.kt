@@ -59,7 +59,11 @@ data class AvatarMood(
 sealed interface AvatarEvent {
     data object Resume : AvatarEvent
     data object Resonate : AvatarEvent
-    data class Spoken(val topic: AvatarTopic, val words: String) : AvatarEvent
+    data class Spoken(
+        val topic: AvatarTopic,
+        val words: String,
+        val source: AvatarSource?,
+    ) : AvatarEvent
     data class Select(val mood: FusionMood) : AvatarEvent
     data class Tap(val count: Int) : AvatarEvent
     data class Idle(val chance: Int) : AvatarEvent

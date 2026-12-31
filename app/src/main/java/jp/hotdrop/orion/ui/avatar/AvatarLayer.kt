@@ -52,7 +52,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 
 /** SYSTEMのスクロールに追従する表示枠。座標は同じComposeルート内で共有する。 */
-internal class AvatarStage(val onEvent: (AvatarEvent) -> Unit) {
+internal class AvatarStage(
+    val speech: AvatarSpeech? = null,
+    val onEvent: (AvatarEvent) -> Unit,
+) {
     val touch = AvatarTouch(onEvent)
     var lastActivity by mutableLongStateOf(SystemClock.uptimeMillis())
     var lastInput by mutableLongStateOf(0L)
@@ -83,7 +86,6 @@ internal fun AvatarLayer(
     modifier: Modifier = Modifier,
 ) {
     val preview = LocalInspectionMode.current
-    var greet by remember { mutableStateOf(welcome) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val arrival = remember { Animatable(if (welcome && !preview) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -104,7 +106,8 @@ internal fun AvatarLayer(
     } else {
         val signals = remember(engine) { engine.state.map { NeuralState(it) } }
         val current by signals.collectAsStateWithLifecycle(initialValue = NeuralState(engine.state.value))
-        current
+        val waiting = stage.speech?.pending?.collectAsStateWithLifecycle()?.value != null
+        remember(current, waiting) { current.copy(waiting = waiting) }
     }
     AvatarEffects(
         stage = stage,
@@ -222,8 +225,6 @@ internal fun AvatarLayer(
         ) {
             AvatarMessages(
                 stage = stage,
-                welcome = greet,
-                onGreetingStarted = { greet = false },
                 reading = reading,
                 system = system,
                 center = location,

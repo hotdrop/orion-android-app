@@ -22,6 +22,7 @@ data class EngineState(
     val loadMs: Long? = null,
     val diagnostic: InferenceResult? = null,
     val error: String? = null,
+    val avatarGenerating: Boolean = false,
 ) {
     val busy: Boolean
         get() = phase != EnginePhase.OFFLINE && phase != EnginePhase.STANDBY && phase != EnginePhase.ONLINE

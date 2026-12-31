@@ -176,7 +176,7 @@ private fun DecodingGreetingPreview() {
     OrionTheme {
         Box(Modifier.fillMaxSize().background(OrionDeepNavy)) {
             HologramBubble(
-                line = AvatarLine(AvatarLines.greeting(8), 0L),
+                line = AvatarLine("プレビュー用の挨拶を復号しています。", 0L),
                 mood = FusionMood.CURIOUS,
                 center = Offset(820f, 600f),
                 diameter = 280f,
@@ -195,7 +195,7 @@ private fun FullReplyPreview() {
     OrionTheme {
         Box(Modifier.fillMaxSize().background(OrionDeepNavy)) {
             HologramBubble(
-                line = AvatarLine(AvatarLines.reply(FusionMood.NORMAL), 0L),
+                line = AvatarLine("プレビュー用の発言を表示しています。", 0L),
                 mood = FusionMood.CALM,
                 center = Offset(100f, 90f),
                 diameter = 280f,

@@ -86,7 +86,11 @@ internal class NeuralRenderer {
         action = sin(progress * PI.toFloat()).coerceAtLeast(0f)
         wake = if (pulse == EnginePhase.LOADING) 1f - pulseProgress else 0f
         sleep = if (pulse == EnginePhase.RELEASING) 1f - pulseProgress else 0f
-        result = if (pulse == EnginePhase.GENERATING) 1f - pulseProgress else 0f
+        result = when {
+            pulse == EnginePhase.GENERATING -> 1f - pulseProgress
+            state.waiting && phase == EnginePhase.ONLINE -> 0.5f
+            else -> 0f
+        }
         val dt = (time - previous).coerceIn(0f, 0.1f)
         previous = time
         val target = when (phase) {

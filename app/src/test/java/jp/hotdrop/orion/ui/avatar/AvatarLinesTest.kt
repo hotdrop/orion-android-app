@@ -1,6 +1,5 @@
 package jp.hotdrop.orion.ui.avatar
 
-import jp.hotdrop.orion.model.FusionMood
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,14 +32,10 @@ class AvatarLinesTest {
     }
 
     @Test
-    fun greetingsChangeWithLocalTimeAndAllMoodsHaveReplies() {
-        assertEquals(4, (0..23).map(AvatarLines::greeting).distinct().size)
-        assertEquals(6, FusionMood.entries.map(AvatarLines::reply).distinct().size)
-        assertEquals(4, NeuralPlay.entries.map(AvatarLines::afterPlay).distinct().size)
-        for (mood in FusionMood.entries) {
-            val reading = AvatarLines.interval(mood, reading = true)
-            assertTrue(AvatarLines.interval(mood, reading = false) in 60_000L..reading)
-            assertTrue(reading + PLAY_MS + 45_000L <= 180_000L)
+    fun readingWaitsLongerWithinTheIdleWindow() {
+        repeat(50) {
+            assertTrue(idleInterval(reading = false) in 180_000L..300_000L)
+            assertTrue(idleInterval(reading = true) in 270_000L..300_000L)
         }
     }
 }

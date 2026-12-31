@@ -290,4 +290,51 @@ class LlmModelRepositoryTest {
         assertTrue(engine.closed)
         assertEquals(EnginePhase.OFFLINE, repository.state.value.phase)
     }
+    @Test
+    fun speechPreservesDiagnosticsAndYieldsToManualOperations() = runBlocking {
+        install("old")
+        val monitor = EngineMonitor()
+        var started = CompletableDeferred<Unit>()
+        val repository = DefaultLocalLlmRepository(
+            files = files,
+            source = { _, _, _, _ -> error("unexpected import") },
+            engine = object : InferenceEngine {
+                override fun open(model: File, cache: File) = Unit
+                override fun close() = Unit
+                override suspend fun generate(systemPrompt: String, prompt: String): InferenceResult {
+                    if (prompt == "wait") {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    }
+                    if (prompt == "fail") error("private text")
+                    return InferenceResult(text = prompt, firstOutputMs = 1, elapsedMs = 2)
+                }
+            },
+            dispatcher = Dispatchers.Default,
+            monitor = monitor,
+        )
+        repository.restore()
+        repository.load()
+        repository.diagnose()
+        val original = checkNotNull(repository.state.value.diagnostic)
+        repository.generate("system", "speech")
+        assertEquals(original, repository.state.value.diagnostic)
+        assertTrue(runCatching { repository.generate("system", "fail") }.isFailure)
+        assertEquals(original, repository.state.value.diagnostic)
+        assertEquals(null, repository.state.value.error)
+        val first = launch { repository.generate("system", "wait") }
+        started.await()
+        assertTrue(repository.state.value.avatarGenerating)
+        repository.diagnose()
+        first.join()
+        assertTrue(first.isCancelled)
+        assertFalse(repository.state.value.avatarGenerating)
+        started = CompletableDeferred()
+        val second = launch { repository.generate("system", "wait") }
+        started.await()
+        repository.unload()
+        second.join()
+        assertTrue(second.isCancelled)
+        assertEquals(EnginePhase.STANDBY, repository.state.value.phase)
+    }
 }
