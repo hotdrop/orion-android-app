@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import jp.hotdrop.orion.data.AvatarStore
+import jp.hotdrop.orion.data.llm.EngineAutoLoad
+import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarMood
 import jp.hotdrop.orion.model.AvatarPosition
@@ -20,6 +22,8 @@ import kotlinx.coroutines.launch
 class OrionViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val avatarStore: AvatarStore,
+    internal val engine: EngineMonitor,
+    private val autoLoad: EngineAutoLoad,
 ) : ViewModel() {
     private val position = MutableStateFlow<AvatarPosition?>(null)
     val avatarPosition = position.asStateFlow()
@@ -34,6 +38,9 @@ class OrionViewModel @Inject constructor(
             position.value = avatarStore.read()
         }
     }
+
+    /** 画面遷移では再実行せず、認証済みのアプリが前面に戻ったときだけ復元する。 */
+    suspend fun restoreEngine() = autoLoad.resume()
 
     /** 認証後の前面イベントを順に適用し、変化したときだけ保存する。 */
     fun react(event: AvatarEvent) {

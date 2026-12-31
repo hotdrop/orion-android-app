@@ -28,6 +28,20 @@ internal class LlmModelRepository(
     private val staging = root.resolve("staging")
     val model: File get() = current.resolve(MODEL)
 
+    // モデルと同じディレクトリに記録し、交換失敗時は旧版の選択も一緒に復元する。
+    private val autoLoad get() = current.resolve(AUTO_LOAD)
+
+    fun shouldRestoreLoad(): Boolean = autoLoad.isFile ||
+        (!current.exists() && previous.resolve(AUTO_LOAD).isFile)
+
+    fun rememberLoad(enabled: Boolean) {
+        if (enabled) {
+            if (!autoLoad.isFile) Files.createFile(autoLoad.toPath())
+        } else {
+            Files.deleteIfExists(autoLoad.toPath())
+        }
+    }
+
     fun info(): ModelInfo? {
         if (!model.isFile) return null
         val label = current.resolve("name")
@@ -114,6 +128,7 @@ internal class LlmModelRepository(
     }
 
     private companion object {
+        const val AUTO_LOAD = "auto-load"
         const val MODEL = "model.litertlm"
     }
 }

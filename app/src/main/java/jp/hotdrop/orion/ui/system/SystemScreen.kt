@@ -36,6 +36,7 @@ import jp.hotdrop.orion.data.llm.EngineState
 import jp.hotdrop.orion.data.llm.InferenceResult
 import jp.hotdrop.orion.data.llm.ModelInfo
 import jp.hotdrop.orion.ui.avatar.FusionPanel
+import jp.hotdrop.orion.ui.avatar.NeuralState
 import jp.hotdrop.orion.ui.theme.OrionAmber
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionCyanMuted
@@ -81,7 +82,7 @@ private fun SystemScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        FusionPanel(active = !confirmRemoval)
+        FusionPanel(active = !confirmRemoval, neural = NeuralState(state))
         Column(
             modifier = Modifier
                 .fillMaxWidth()

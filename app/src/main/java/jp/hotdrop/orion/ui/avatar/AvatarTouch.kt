@@ -20,7 +20,19 @@ internal const val RESONANCE_MS = 1_500L
 private const val TAP_LIMIT_MS = 350L
 private const val REPEAT_MS = 420L
 
-internal enum class Gesture { STILL, TAP, FLURRY, HOLD, RELEASE, IDLE }
+internal enum class Gesture { STILL, TAP, FLURRY, HOLD, RELEASE, IDLE, PLAY }
+
+internal const val PLAY_MS = 10_000L
+private const val REACTION_MS = 900L
+
+/** 遊びは2.5秒の仕草を4回繰り返す。タップや共鳴の余韻は従来の長さを保つ。 */
+internal fun Gesture.progress(elapsed: Long): Float = when {
+    this != Gesture.PLAY -> (elapsed.toFloat() / REACTION_MS).coerceIn(0f, 1f)
+    elapsed >= PLAY_MS -> 1f
+    else -> (elapsed % (PLAY_MS / 4)) / (PLAY_MS / 4f)
+}
+
+internal val Gesture.duration get() = if (this == Gesture.PLAY) PLAY_MS else REACTION_MS
 
 /** 描画と触覚の共通の起点。進行中の操作は保存せず、完了したイベントだけを通知する。 */
 internal class AvatarTouch(private val onEvent: (AvatarEvent) -> Unit) {

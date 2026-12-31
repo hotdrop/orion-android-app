@@ -3,11 +3,14 @@ package jp.hotdrop.orion.data.llm
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -117,6 +120,131 @@ class LlmModelRepositoryTest {
         assertEquals("old", files.model.readText())
     }
 
+    private fun repository(
+        monitor: EngineMonitor = EngineMonitor(),
+        onOpen: () -> Unit = {},
+    ) = DefaultLocalLlmRepository(
+        files = files,
+        source = { _, _, _, _ -> error("unexpected import") },
+        engine = object : InferenceEngine {
+            override fun open(model: File, cache: File) = onOpen()
+            override fun close() = Unit
+            override suspend fun generate(systemPrompt: String, prompt: String): InferenceResult {
+                error("unexpected inference")
+            }
+        },
+        dispatcher = Dispatchers.Default,
+        monitor = monitor,
+    )
+
+    @Test
+    fun onlyLoadedModelResumesSilentlyUntilManualUnload() = runBlocking {
+        install("old")
+        val initial = repository()
+        initial.restore()
+        initial.loadAutomatically()
+        assertEquals(EnginePhase.STANDBY, initial.state.value.phase)
+        initial.load()
+        assertTrue(files.shouldRestoreLoad())
+        val monitor = EngineMonitor()
+        var opens = 0
+        val restarted = repository(monitor) { opens++ }
+        val signals = mutableListOf<EnginePhase>()
+        val observer = launch(start = CoroutineStart.UNDISPATCHED) {
+            monitor.completions.toList(signals)
+        }
+        try {
+            restarted.restore()
+            restarted.loadAutomatically()
+            restarted.loadAutomatically()
+            assertEquals(1, opens)
+            assertEquals(EnginePhase.ONLINE, restarted.state.value.phase)
+            restarted.unload(automatic = true)
+            assertTrue(files.shouldRestoreLoad())
+            restarted.loadAutomatically()
+            assertEquals(2, opens)
+            yield()
+            assertTrue(signals.isEmpty())
+            restarted.unload()
+            restarted.loadAutomatically()
+            assertFalse(files.shouldRestoreLoad())
+            assertEquals(EnginePhase.STANDBY, restarted.state.value.phase)
+        } finally {
+            observer.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun failedAutoLoadStopsRetriesUntilManualSuccess() = runBlocking {
+        install("old")
+        files.rememberLoad(enabled = true)
+        var fail = true
+        val repository = repository { if (fail) error("open failed") }
+        repository.restore()
+        assertTrue(runCatching { repository.loadAutomatically() }.isFailure)
+        assertFalse(files.shouldRestoreLoad())
+        assertEquals(EnginePhase.STANDBY, repository.state.value.phase)
+        assertTrue(repository.state.value.error != null)
+        fail = false
+        repository.load()
+        assertTrue(files.shouldRestoreLoad())
+        repository.remove()
+        assertFalse(files.shouldRestoreLoad())
+    }
+
+    @Test
+    fun autoLoadFollowsRecoveredModelButNotReplacement() = runBlocking {
+        install("old")
+        files.rememberLoad(enabled = true)
+        assertTrue(root.resolve("current").renameTo(root.resolve("previous")))
+        assertTrue(files.shouldRestoreLoad())
+        files.recover()
+        assertTrue(runCatching { install("invalid") { error("invalid") } }.isFailure)
+        assertTrue(files.shouldRestoreLoad())
+        install("replacement")
+        assertFalse(files.shouldRestoreLoad())
+    }
+
+    @Test
+    fun onlySuccessfulForegroundOperationsProduceCompletionSignals() = runBlocking {
+        install("old")
+        val monitor = EngineMonitor()
+        val signals = mutableListOf<EnginePhase>()
+        val observer = launch(start = CoroutineStart.UNDISPATCHED) {
+            monitor.completions.toList(signals)
+        }
+        var fail = true
+        val repository = DefaultLocalLlmRepository(
+            files = files,
+            source = { _, _, _, _ -> error("unexpected import") },
+            engine = object : InferenceEngine {
+                override fun open(model: File, cache: File) = Unit
+                override fun close() = Unit
+                override suspend fun generate(systemPrompt: String, prompt: String): InferenceResult {
+                    if (fail) error("failed")
+                    return InferenceResult(text = "ok", firstOutputMs = 1, elapsedMs = 2)
+                }
+            },
+            dispatcher = Dispatchers.Default,
+            monitor = monitor,
+        )
+        try {
+            repository.restore()
+            repository.load()
+            assertTrue(runCatching { repository.diagnose() }.isFailure)
+            assertEquals(EnginePhase.ONLINE, monitor.state.value.phase)
+            assertTrue(monitor.state.value.error != null)
+            fail = false
+            repository.diagnose()
+            repository.unload()
+            yield()
+            assertEquals(listOf(EnginePhase.LOADING, EnginePhase.GENERATING, EnginePhase.RELEASING), signals)
+            assertTrue(monitor.completions.replayCache.isEmpty())
+        } finally {
+            observer.cancelAndJoin()
+        }
+    }
+
     @Test
     fun concurrentRemovalIsRejectedAndCancellationReleasesLock() = runBlocking {
         install("old")
@@ -133,7 +261,9 @@ class LlmModelRepositoryTest {
                 awaitCancellation()
             }
         }
+        val monitor = EngineMonitor()
         val repository = DefaultLocalLlmRepository(
+            monitor = monitor,
             files = files,
             source = { _, _, _, _ -> error("unexpected import") },
             engine = engine,
@@ -142,12 +272,19 @@ class LlmModelRepositoryTest {
         repository.restore()
         assertEquals(EnginePhase.STANDBY, repository.state.value.phase)
         repository.load()
+        val signals = mutableListOf<EnginePhase>()
+        val observer = launch(start = CoroutineStart.UNDISPATCHED) {
+            monitor.completions.toList(signals)
+        }
         val job = launch { repository.diagnose() }
         started.await()
         assertTrue(runCatching { repository.remove() }.isFailure)
         assertTrue(files.model.exists())
         assertFalse(engine.closed)
         job.cancelAndJoin()
+        yield()
+        observer.cancelAndJoin()
+        assertTrue(signals.isEmpty())
         assertEquals(EnginePhase.ONLINE, repository.state.value.phase)
         repository.remove()
         assertTrue(engine.closed)

@@ -7,9 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -21,9 +20,10 @@ internal class DefaultLocalLlmRepository(
     private val source: ModelSource,
     private val engine: InferenceEngine,
     private val dispatcher: CoroutineDispatcher,
+    private val monitor: EngineMonitor,
 ) : LocalLlmRepository {
-    private val mutableState = MutableStateFlow(EngineState())
-    override val state = mutableState.asStateFlow()
+    private val mutableState = monitor.current
+    override val state = monitor.state
     private val lock = Mutex()
     private var loaded = false
 
@@ -56,10 +56,34 @@ internal class DefaultLocalLlmRepository(
     }
 
     override suspend fun load() = operation(EnginePhase.LOADING) {
-        if (!loaded) {
-            val duration = measureTime { initialize(files.model) }
-            mutableState.value = state.value.copy(loadMs = duration.inWholeMilliseconds)
+        if (!loaded) loadModel()
+    }
+
+    /** 起動時の復旧や復帰直前の解放だけを待つ。別の操作やエラーの上に自動LOADを重ねない。 */
+    override suspend fun loadAutomatically() {
+        when (state.value.phase) {
+            EnginePhase.CHECKING, EnginePhase.RELEASING, EnginePhase.STANDBY -> Unit
+            else -> return
         }
+        val ready = lock.withLock { state.value }
+        if (ready.phase != EnginePhase.STANDBY || ready.error != null) return
+        if (!withContext(Dispatchers.IO) { files.shouldRestoreLoad() }) return
+        // ファイル確認中に利用者が別の操作を開始したら、そちらを優先する。
+        if (state.value !== ready) return
+        operation(EnginePhase.LOADING, notify = false) {
+            // SDKの初期化開始後は画面を離れても設定の復元まで完了させる。
+            // 異常終了時の起動ループを防ぐため、成功時だけ再設定する。
+            withContext(NonCancellable) {
+                files.rememberLoad(enabled = false)
+                loadModel()
+            }
+        }
+    }
+
+    private suspend fun loadModel() {
+        val duration = measureTime { initialize(files.model) }
+        mutableState.value = state.value.copy(loadMs = duration.inWholeMilliseconds)
+        files.rememberLoad(enabled = true)
     }
 
     private suspend fun initialize(model: File) {
@@ -70,7 +94,8 @@ internal class DefaultLocalLlmRepository(
         }
     }
 
-    override suspend fun unload() = operation(EnginePhase.RELEASING) {
+    override suspend fun unload(automatic: Boolean) = operation(EnginePhase.RELEASING, notify = !automatic) {
+        if (!automatic) files.rememberLoad(enabled = false)
         release()
     }
 
@@ -115,8 +140,13 @@ internal class DefaultLocalLlmRepository(
     }
 
     /** 待ち行列に古い削除要求などを残さず、操作中の新規要求は受け付けない。 */
-    private suspend fun <T> operation(phase: EnginePhase, block: suspend () -> T): T {
+    private suspend fun <T> operation(
+        phase: EnginePhase,
+        notify: Boolean = true,
+        block: suspend () -> T,
+    ): T {
         check(lock.tryLock()) { "別の処理を実行中です。" }
+        var succeeded = false
         try {
             val initial = state.value
             mutableState.value = initial.copy(
@@ -125,7 +155,9 @@ internal class DefaultLocalLlmRepository(
                 diagnostic = if (phase == EnginePhase.GENERATING) null else initial.diagnostic,
                 error = null,
             )
-            return withContext(Dispatchers.IO) { block() }
+            val result = withContext(Dispatchers.IO) { block() }
+            succeeded = true
+            return result
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -138,6 +170,7 @@ internal class DefaultLocalLlmRepository(
             try {
                 withContext(NonCancellable + Dispatchers.IO) {
                     refresh()
+                    if (succeeded && notify) monitor.finish(phase)
                 }
             } finally {
                 lock.unlock()

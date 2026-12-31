@@ -8,6 +8,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
+import jp.hotdrop.orion.data.llm.EnginePhase
 import jp.hotdrop.orion.model.FusionMood
 import kotlin.math.PI
 import kotlin.math.cos
@@ -42,6 +43,7 @@ private const val TICKS = 96
 /** 半径100の座標系に球体を投影する。描画用バッファとシェーダーは球体ごとに再利用する。 */
 internal class FusionRenderer {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val circuit = NeuralRenderer()
     private val waves = FusionWaves()
     private val ticks = FloatArray(TICKS * 4)
     private val segments = FloatArray(TICKS * 4)
@@ -116,6 +118,11 @@ internal class FusionRenderer {
         fixedProgress: Float?,
         gesture: Gesture,
         elapsed: Long,
+        neural: NeuralState,
+        play: NeuralPlay,
+        pulse: EnginePhase?,
+        pulseProgress: Float,
+        compact: Boolean,
     ) {
         pose(mood, time, fixedProgress)
         val radius = minOf(width, height) / 240f
@@ -131,23 +138,37 @@ internal class FusionRenderer {
         // 呼吸の間隔をゆっくり揺らし、核の膨らみを少し遅れて外円の光が追う。
         val phase = time * 1.6f + 0.38f * sin(time * 0.71f)
         val breath = sin(phase)
-        val drift = sin(time * 0.48f) * 7f
         val jitter = uneasy * (sin(9f * time) + sin(13f * time))
-        val progress = (elapsed / 900f).coerceIn(0f, 1f)
+        val progress = gesture.progress(elapsed)
         val response = sin(progress * TURN / 2f).coerceAtLeast(0f)
         val charge = if (gesture == Gesture.HOLD) smooth(elapsed.toFloat() / RESONANCE_MS) else 0f
         val release = if (gesture == Gesture.RELEASE) 1f - smooth(progress) else 0f
         val gathering = charge + release
+        circuit.update(
+            state = neural,
+            time = time,
+            fixed = fixedProgress != null,
+            small = compact,
+            tint = rimTint,
+            play = if (gesture == Gesture.PLAY) play else null,
+            gestureProgress = progress,
+            gathering = gathering,
+            pulse = pulse,
+            pulseProgress = pulseProgress,
+        )
+        val focus = circuit.focus * (1f - gathering)
+        val drift = sin(time * 0.48f) * 7f * (1f - 0.8f * focus)
         val flurry = if (gesture == Gesture.FLURRY) response * sin(progress * TURN * 3f) else 0f
         val reply = when (gesture) {
             Gesture.TAP -> response
             Gesture.FLURRY -> response * 1.4f
-            Gesture.IDLE -> response * 0.55f
+            Gesture.IDLE, Gesture.PLAY -> response * 0.55f
             else -> 0f
         }
         val beat = if (gesture == Gesture.HOLD) heartbeat(elapsed) else 0f
-        val x = curious * (32f + drift * 0.4f) + jitter + curious * reply * 7f
-        val y = 39f * low - 22f * curious + breath * 1.4f - reply * (3f + excited * 7f + low * 5f)
+        val x = circuit.chaseX + curious * (32f + drift * 0.4f) + jitter + curious * reply * 7f
+        val y = circuit.chaseY + 39f * low - 22f * curious +
+            breath * (1.4f - focus) - reply * (3f + excited * 7f + low * 5f)
         val spread = 1f - low * 0.93f - calm * 0.91f - curious * 0.87f
         val tilt = (drift * spread - 32f * curious + jitter) * (1f - gathering) +
             flurry * 26f + reply * (10f - calm * 8f - low * 6f - uneasy * 24f)
@@ -162,9 +183,9 @@ internal class FusionRenderer {
         )
         for (front in 0..1) {
             for (axis in -1..1) {
-                val orbitTilt = axis * (56f + 5f * sin(time * 0.6f + axis)) * spread +
+                val orbitTilt = axis * (56f + (5f - 4f * focus) * sin(time * 0.6f + axis)) * spread +
                     uneasy * (if (axis == 0) -24f else 32f)
-                val angle = tilt + orbitTilt * (1f - gathering) + axis * flurry * 32f
+                val angle = tilt + orbitTilt * (1f - gathering - 0.15f * focus) + axis * flurry * 32f
                 orbit(
                     canvas = canvas,
                     angle = angle,
@@ -179,7 +200,7 @@ internal class FusionRenderer {
             if (front == 0) {
                 canvas.save()
                 canvas.translate(x * gathering, y * gathering)
-                val scale = 1f - gathering * 0.64f
+                val scale = 1f - gathering * 0.64f - focus * 0.13f
                 canvas.scale(scale, scale)
                 waves.draw(
                     canvas = canvas,
@@ -210,10 +231,21 @@ internal class FusionRenderer {
             paint.color = ColorUtils.blendARGB(coreTint, Color.WHITE, 0.45f)
             paint.alpha = if (gesture == Gesture.HOLD) 240 else (release * 255).toInt()
             paint.strokeWidth = if (small) 4f else 1.6f
-            val extent = 106f + if (gesture == Gesture.RELEASE) 10f * progress else 0f
+            val reach = if (neural.phase == EnginePhase.OFFLINE) 10f else 3f
+            val extent = 106f + if (gesture == Gesture.RELEASE) reach * progress else 0f
             val sweep = if (gesture == Gesture.HOLD) 360f * charge else 360f
             canvas.drawArc(-extent, -extent, extent, extent, -90f, sweep, false, paint)
         }
+        circuit.draw(
+            canvas = canvas,
+            x = x,
+            y = y,
+            gathering = gathering,
+            beat = beat,
+            release = release,
+            time = time,
+            fixed = fixedProgress != null,
+        )
         canvas.restore()
     }
 

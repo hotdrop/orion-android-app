@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import jp.hotdrop.orion.data.llm.EnginePhase
 import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.ui.theme.OrionCyan
@@ -64,7 +65,7 @@ import jp.hotdrop.orion.ui.theme.OrionTheme
 
 /** SYSTEM内の造形確認用。選択はエンジンの稼働状態やユーザーの記録に影響しない。 */
 @Composable
-internal fun FusionPanel(active: Boolean) {
+internal fun FusionPanel(active: Boolean, neural: NeuralState = NeuralState()) {
     val stage = LocalAvatarStage.current
     var previewMood by rememberSaveable { mutableStateOf(FusionMood.NORMAL) }
     val mood = stage?.mood ?: previewMood
@@ -80,7 +81,7 @@ internal fun FusionPanel(active: Boolean) {
         )
         val orb = Modifier.size(320.dp)
         if (stage == null) {
-            FusionOrb(mood = mood, active = active, modifier = orb)
+            FusionOrb(mood = mood, active = active, modifier = orb, neural = neural)
         } else {
             // スクロールする枠だけを配置し、実際の描画は通常画面と同じ球体に任せる。
             SideEffect { stage.active = active }
@@ -156,13 +157,17 @@ internal fun FusionOrb(
     previewProgress: Float = 1f,
     touch: AvatarTouch? = null,
     previewGesture: Gesture = Gesture.STILL,
+    neural: NeuralState = NeuralState(),
+    pulse: NeuralPulse? = null,
+    play: NeuralPlay = NeuralPlay.CHASE,
 ) {
     val renderer = remember { FusionRenderer() }
     val owner = LocalLifecycleOwner.current
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     var visible by remember { mutableStateOf(false) }
     var time by remember { mutableFloatStateOf(0f) }
-    val running = active && visible && scale > 0f && !LocalInspectionMode.current
+    val preview = LocalInspectionMode.current
+    val running = active && visible && scale > 0f && !preview
     LaunchedEffect(owner, running, scale) {
         if (!running) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -179,13 +184,14 @@ internal fun FusionOrb(
     Canvas(
         modifier = modifier
             .onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
-            .semantics { contentDescription = "ORION、${mood.label}" }
+            .semantics { contentDescription = "ORION、${mood.label}${neural.description}" }
             .graphicsLayer(),
     ) {
         // 時刻の読み取りを描画に限定し、モデル管理画面の再構成を避ける。
         drawIntoCanvas { canvas ->
             val gesture = touch?.gesture ?: previewGesture
             val elapsed = when {
+                touch == null && gesture == Gesture.PLAY -> 980L
                 touch == null -> if (gesture == Gesture.HOLD) 1_050L else 320L
                 !running -> if (gesture == Gesture.HOLD) 800L else 320L
                 else -> SystemClock.uptimeMillis() - touch.started
@@ -199,6 +205,16 @@ internal fun FusionOrb(
                 fixedProgress = if (running) null else previewProgress,
                 gesture = gesture,
                 elapsed = elapsed,
+                neural = neural,
+                play = play,
+                pulse = pulse?.operation,
+                pulseProgress = when {
+                    pulse == null -> 1f
+                    preview -> 0.38f
+                    running -> pulse.progress(SystemClock.uptimeMillis(), neural)
+                    else -> 1f
+                },
+                compact = size.minDimension < 180.dp.toPx(),
             )
         }
     }
@@ -257,6 +273,54 @@ private fun FusionTouchPreview() {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 全処理、失敗後の復帰先、共鳴とONLINE限定の仕草を大小で比較する。 */
+internal data class NeuralSample(
+    val state: NeuralState,
+    val gesture: Gesture = Gesture.STILL,
+    val play: NeuralPlay = NeuralPlay.CHASE,
+    val pulse: EnginePhase? = null,
+)
+
+internal class NeuralPreviews : PreviewParameterProvider<NeuralSample> {
+    override val values = sequence {
+        for (phase in EnginePhase.entries) yield(NeuralSample(NeuralState(phase)))
+        for (phase in listOf(EnginePhase.OFFLINE, EnginePhase.STANDBY, EnginePhase.ONLINE)) {
+            yield(NeuralSample(NeuralState(phase, warning = true)))
+        }
+        val online = NeuralState(EnginePhase.ONLINE)
+        for (play in NeuralPlay.entries) {
+            yield(NeuralSample(online, gesture = Gesture.PLAY, play = play))
+        }
+        for (gesture in listOf(Gesture.HOLD, Gesture.RELEASE)) {
+            yield(NeuralSample(online, gesture = gesture))
+            yield(NeuralSample(NeuralState(EnginePhase.GENERATING), gesture = gesture))
+        }
+        yield(NeuralSample(online, pulse = EnginePhase.LOADING))
+        yield(NeuralSample(online, pulse = EnginePhase.GENERATING))
+        yield(NeuralSample(NeuralState(EnginePhase.STANDBY), pulse = EnginePhase.RELEASING))
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF030812, widthDp = 360)
+@Composable
+private fun NeuralPreview(@PreviewParameter(NeuralPreviews::class) sample: NeuralSample) {
+    OrionTheme {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            for (diameter in listOf(320.dp, AvatarDiameter)) {
+                FusionOrb(
+                    mood = if (diameter == AvatarDiameter) FusionMood.DEPRESSED else FusionMood.CURIOUS,
+                    active = false,
+                    modifier = Modifier.size(diameter),
+                    previewGesture = sample.gesture,
+                    neural = sample.state,
+                    pulse = sample.pulse?.let { NeuralPulse(it, 0L) },
+                    play = sample.play,
+                )
             }
         }
     }

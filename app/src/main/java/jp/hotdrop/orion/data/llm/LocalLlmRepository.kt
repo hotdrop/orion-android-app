@@ -32,7 +32,8 @@ interface LocalLlmRepository {
     val state: StateFlow<EngineState>
     suspend fun install(uri: Uri)
     suspend fun load()
-    suspend fun unload()
+    suspend fun loadAutomatically()
+    suspend fun unload(automatic: Boolean = false)
     suspend fun remove()
     suspend fun clearCache()
     suspend fun diagnose()

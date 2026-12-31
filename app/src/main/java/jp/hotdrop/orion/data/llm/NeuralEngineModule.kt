@@ -22,20 +22,32 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-/** SYSTEMの初回利用までモデル領域の復旧もSDK初期化も行わない。 */
+/** 自動LOADの選択だけをSDK初期化前に確認できるよう、保存先を分けて提供する。 */
 @Module
 @InstallIn(SingletonComponent::class)
 object NeuralEngineModule {
     @Provides
     @Singleton
-    fun provideRepository(@ApplicationContext context: Context): LocalLlmRepository {
+    internal fun provideModelFiles(@ApplicationContext context: Context): LlmModelRepository {
         val storage = checkNotNull(context.getSystemService(StorageManager::class.java))
+        return LlmModelRepository(
+            root = context.noBackupFilesDir.resolve("llm"),
+            cache = context.cacheDir.resolve("llm"),
+            allocateBytes = storage::allocateBytes,
+        )
+    }
+
+    @Provides
+    @Singleton
+    internal fun provideRepository(
+        @ApplicationContext context: Context,
+        monitor: EngineMonitor,
+        files: LlmModelRepository,
+    ): LocalLlmRepository {
+        monitor.current.value = EngineState()
         val repository = DefaultLocalLlmRepository(
-            files = LlmModelRepository(
-                root = context.noBackupFilesDir.resolve("llm"),
-                cache = context.cacheDir.resolve("llm"),
-                allocateBytes = storage::allocateBytes,
-            ),
+            monitor = monitor,
+            files = files,
             source = AndroidModelSource(context.contentResolver),
             engine = LiteRtEngine(),
             dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher(),
@@ -65,7 +77,7 @@ private class BackgroundRelease(
             delay(60_000.milliseconds)
             val idle = repository.state.first { !it.busy }
             if (idle.phase == EnginePhase.ONLINE) {
-                runEngineCommand { repository.unload() }
+                runEngineCommand { repository.unload(automatic = true) }
             }
         }
     }

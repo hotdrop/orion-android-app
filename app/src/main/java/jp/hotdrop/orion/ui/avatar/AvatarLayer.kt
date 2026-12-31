@@ -37,15 +37,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarPosition
 import jp.hotdrop.orion.model.FusionMood
 import jp.hotdrop.orion.ui.theme.OrionTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.map
 
 /** SYSTEMのスクロールに追従する表示枠。座標は同じComposeルート内で共有する。 */
 internal class AvatarStage(val onEvent: (AvatarEvent) -> Unit) {
     val touch = AvatarTouch(onEvent)
+    var pulse by mutableStateOf<NeuralPulse?>(null)
+    var play by mutableStateOf(NeuralPlay.CHASE)
+    var awakening: (() -> Unit)? = null
     var unlocked by mutableStateOf(false)
     var frame by mutableStateOf<Rect?>(null)
     var mood by mutableStateOf(FusionMood.NORMAL)
@@ -66,6 +72,7 @@ internal fun AvatarLayer(
     system: Boolean,
     report: Boolean,
     welcome: Boolean,
+    engine: EngineMonitor? = null,
     modifier: Modifier = Modifier,
 ) {
     val preview = LocalInspectionMode.current
@@ -83,7 +90,19 @@ internal fun AvatarLayer(
     val density = LocalDensity.current
     val window = LocalWindowInfo.current
     val enabled = window.isWindowFocused && (!system || stage.active)
-    AvatarEffects(stage = stage, enabled = enabled)
+    val neural = if (engine == null) {
+        NeuralState()
+    } else {
+        val signals = remember(engine) { engine.state.map { NeuralState(it) } }
+        val current by signals.collectAsStateWithLifecycle(initialValue = NeuralState(engine.state.value))
+        current
+    }
+    AvatarEffects(
+        stage = stage,
+        enabled = enabled,
+        engine = engine,
+        neural = neural,
+    )
     val windowBottom = window.containerSize.height - WindowInsets.systemBars.getBottom(density)
     BoxWithConstraints(
         modifier = modifier
@@ -167,6 +186,9 @@ internal fun AvatarLayer(
         }
         FusionOrb(
             mood = stage.mood,
+            neural = neural,
+            pulse = stage.pulse,
+            play = stage.play,
             active = enabled,
             touch = stage.touch,
             modifier = Modifier
