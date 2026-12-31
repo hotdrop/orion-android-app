@@ -13,7 +13,9 @@ internal data class AvatarLine(
     val lifetime: Long = INPUT_PAUSE_MS,
     val choice: SpeechChoice = SpeechChoice(AvatarTopic.IDLE, ""),
 ) {
-    val displayMs get() = 10_000L
+    /** 復号後の読み取り時間。短い返事にも12秒を確保し、長い発言は10文字ごとに1秒分延ばす。 */
+    val displayMs: Long
+        get() = 12_000L + (text.length - 40).coerceAtLeast(0) * 100L
 
     /** 入力終了時はすぐに表示。無操作の成立と期限が等しい場合も表示できる。 */
     fun readyAt(lastInput: Long?, now: Long): Long? {
