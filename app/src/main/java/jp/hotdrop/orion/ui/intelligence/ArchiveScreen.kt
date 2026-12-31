@@ -55,6 +55,7 @@ fun ArchiveScreen(
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // TODO ここUIのデザインがおかしいので直す
                 FilterChip(
                     selected = !focusTab,
                     onClick = { onTab(false) },
@@ -66,10 +67,6 @@ fun ArchiveScreen(
                     label = { Text("FOCUS") },
                 )
             }
-            Text(
-                text = if (focusTab) "関心と思考を俯瞰した記録" else "何に反応したかを残す",
-                color = OrionTextMuted,
-            )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!focusTab) {

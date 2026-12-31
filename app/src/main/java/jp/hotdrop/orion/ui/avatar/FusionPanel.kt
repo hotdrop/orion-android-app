@@ -75,12 +75,6 @@ internal fun FusionPanel(active: Boolean, neural: NeuralState = NeuralState()) {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = "FUSION   /   ${mood.name}",
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 2.sp,
-            color = OrionCyan,
-        )
         val orb = Modifier.size(320.dp)
         if (stage == null) {
             FusionOrb(mood = mood, active = active, modifier = orb, neural = neural)

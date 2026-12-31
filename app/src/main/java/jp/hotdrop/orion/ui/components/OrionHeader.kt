@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
 import jp.hotdrop.orion.ui.theme.OrionCyan
-import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionPanel
 import jp.hotdrop.orion.ui.theme.OrionTheme
 
@@ -44,9 +43,8 @@ fun OrionHeader(
         modifier = modifier
             .fillMaxWidth()
             .background(OrionPanel)
-            .border(width = 1.dp, color = OrionCyanMuted.copy(alpha = 0.55f))
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

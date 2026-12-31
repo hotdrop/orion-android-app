@@ -5,12 +5,11 @@ import android.net.Uri
 enum class OrionTopLevelDestination(
     val route: String,
     val title: String,
-    val navigationLabel: String,
     val code: String,
 ) {
-    Incoming(route = "incoming", title = "INCOMING INTELLIGENCE", navigationLabel = "INCOMING", code = "IN"),
-    Archive(route = "archive", title = "PERSONAL INTELLIGENCE", navigationLabel = "ARCHIVE", code = "PI"),
-    System(route = "system", title = "SYSTEM", navigationLabel = "SYSTEM", code = "SY");
+    Incoming(route = "incoming", title = "INCOMING INTELLIGENCE", code = "HOME"),
+    Archive(route = "archive", title = "PERSONAL INTELLIGENCE", code = "ARCH"),
+    System(route = "system", title = "SYSTEM", code = "SYSM");
 
     companion object {
         fun fromRoute(route: String?): OrionTopLevelDestination? =
