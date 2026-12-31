@@ -30,6 +30,17 @@ class NeuralStateTest {
     }
 
     @Test
+    fun onlyOnlineOutsideReadingUsesShorterPlayIntervals() {
+        val online = NeuralState(EnginePhase.ONLINE)
+        val regular = 25_000L..45_999L
+        assertEquals(15_000L..25_000L, online.gestureInterval(reading = false))
+        assertTrue(online.gestureInterval(reading = false).first > Gesture.PLAY.duration)
+        assertEquals(regular, online.gestureInterval(reading = true))
+        assertEquals(regular, online.copy(warning = true).gestureInterval(reading = false))
+        assertEquals(regular, NeuralState(EnginePhase.STANDBY).gestureInterval(reading = false))
+    }
+
+    @Test
     fun onlinePlayRepeatsForTenSecondsWithoutExtendingOtherGestures() {
         assertEquals(10_000L, Gesture.PLAY.duration)
         assertEquals(0.5f, Gesture.PLAY.progress(1_250L))

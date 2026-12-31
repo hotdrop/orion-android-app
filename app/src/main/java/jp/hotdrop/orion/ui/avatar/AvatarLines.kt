@@ -1,7 +1,6 @@
 package jp.hotdrop.orion.ui.avatar
 
 import jp.hotdrop.orion.model.AvatarTopic
-import kotlin.random.Random
 
 internal const val INPUT_PAUSE_MS = 30_000L
 internal const val REPLY_INTERVAL_MS = 15_000L
@@ -22,14 +21,34 @@ internal data class AvatarLine(
     }
 }
 
-/** 読書中は長めに待つ。吹き出しを閉じるたびに次の機会を決める。 */
-internal fun idleInterval(reading: Boolean): Long =
-    Random.nextLong(if (reading) 270_000L else 180_000L, 300_001L)
+/** 最後の操作や吹き出し終了から推論を試みるまでの待ち時間。読書や編集では間を空ける。 */
+internal fun idleInterval(reading: Boolean): LongRange =
+    if (reading) 90_000L..150_000L else 30_000L..60_000L
+
+/** 表示用の文言を変えても再生成の条件が変わらないよう、理由を区別する。 */
+internal enum class SpeechRejection(val label: String) {
+    TOPIC("話題の記号が不明"),
+    EMPTY("空の応答"),
+    LONG("一言として長すぎる"),
+    LANGUAGE("日本語の一言を確認できない"),
+    FORMAT("説明・記号・複数行を含む"),
+    DUPLICATE("直近の発言と重複"),
+}
+
+/** 触れ合いへの返事は重複時だけ考え直す。再生成した応答は理由を問わず最終とする。 */
+internal fun SpeechRequest.shouldRetry(reason: SpeechRejection, retryCount: Int): Boolean {
+    if (retryCount != 0) return false
+    return when (trigger) {
+        AvatarTopic.GREETING, AvatarTopic.IDLE, AvatarTopic.PLAY -> true
+        AvatarTopic.TAP, AvatarTopic.FLURRY, AvatarTopic.RESONANCE -> reason == SpeechRejection.DUPLICATE
+        else -> false
+    }
+}
 
 internal data class ParsedSpeech(
     val choice: SpeechChoice? = null,
     val text: String = "",
-    val reason: String? = null,
+    val reason: SpeechRejection? = null,
 )
 
 private val kana = Regex("[ぁ-んァ-ン]")
@@ -46,16 +65,16 @@ internal fun AvatarPrompt.parse(raw: String, recent: List<String>): ParsedSpeech
         choices.size > 1 && selected != null -> selected
         '|' !in line && choices.none { it.source != null || it.draft != null || it.episode != null } &&
             line.none { it.isDigit() } -> choices.first()
-        else -> return ParsedSpeech(reason = "話題の記号が不明")
+        else -> return ParsedSpeech(reason = SpeechRejection.TOPIC)
     }
     val text = line.substringAfter('|').trim().removeSurrounding("「", "」")
     val normalized = text.replace(separators, "")
     val reason = when {
-        text.isBlank() -> "空の応答"
-        text.length > 80 -> "一言として長すぎる"
-        !kana.containsMatchIn(text) -> "日本語の一言を確認できない"
-        invalid.containsMatchIn(text) -> "説明・記号・複数行を含む"
-        recent.any { it.replace(separators, "") == normalized } -> "直近の発言と重複"
+        text.isBlank() -> SpeechRejection.EMPTY
+        text.length > 80 -> SpeechRejection.LONG
+        !kana.containsMatchIn(text) -> SpeechRejection.LANGUAGE
+        invalid.containsMatchIn(text) -> SpeechRejection.FORMAT
+        recent.any { it.replace(separators, "") == normalized } -> SpeechRejection.DUPLICATE
         else -> null
     }
     return ParsedSpeech(choice = choice, text = text, reason = reason)

@@ -119,7 +119,7 @@ internal class AvatarSpeech @Inject constructor(
         val context = memory.context(
             now = System.currentTimeMillis(),
             related = request.trigger,
-            includeRecords = request.retryable,
+            includeRecords = request.selectsTopic,
         )
         if (request.source != null && !memory.valid(request.source)) {
             update("DISCARDED", "記録が変化")
@@ -130,13 +130,13 @@ internal class AvatarSpeech @Inject constructor(
             return
         }
         update("PREPARING", "プロンプトの作成")
-        val attempts = if (request.retryable) 2 else 1
-        repeat(attempts) { index ->
+        var retry: SpeechRejection? = null
+        repeat(2) { index ->
             val prompt = builder.build(
                 request = request,
                 context = context,
                 now = Instant.now(),
-                retry = index > 0,
+                retry = retry,
             )
             if (BuildConfig.DEBUG) {
                 trace = AvatarInference(
@@ -156,10 +156,14 @@ internal class AvatarSpeech @Inject constructor(
                 if (prompt.choices.size > 1) "${'A' + index} / ${it.topic}" else it.topic.name
             }
             trace = trace?.copy(result = result, topic = label)
-            if (choice == null || parsed.reason != null) {
-                update("REJECTED", parsed.reason)
+            val reason = parsed.reason
+            if (reason != null) {
+                update("REJECTED", reason.label)
+                if (!request.shouldRetry(reason, retryCount = index)) return
+                retry = reason
                 return@repeat
             }
+            checkNotNull(choice)
             date = prompt.date
             expectedMood = request.mood.takeIf {
                 request.trigger == AvatarTopic.RESONANCE || request.trigger == AvatarTopic.TAP ||

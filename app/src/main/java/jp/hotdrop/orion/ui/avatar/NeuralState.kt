@@ -14,6 +14,10 @@ internal data class NeuralState(
     val playful get() = phase == EnginePhase.ONLINE && !warning
     val idleAllowed get() = playful || phase == EnginePhase.OFFLINE || phase == EnginePhase.STANDBY
 
+    /** 遊びの開始から次の開始まで。読書中や未ロード時は従来の仕草の間隔を保つ。 */
+    fun gestureInterval(reading: Boolean): LongRange =
+        if (playful && !reading) 15_000L..25_000L else 25_000L..45_999L
+
     val description: String
         get() = buildString {
             if (phase != EnginePhase.OFFLINE) append("、エンジン ${phase.name}")

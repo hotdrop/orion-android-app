@@ -2,7 +2,6 @@ package jp.hotdrop.orion.ui.avatar
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AvatarLinesTest {
@@ -33,9 +32,7 @@ class AvatarLinesTest {
 
     @Test
     fun readingWaitsLongerWithinTheIdleWindow() {
-        repeat(50) {
-            assertTrue(idleInterval(reading = false) in 180_000L..300_000L)
-            assertTrue(idleInterval(reading = true) in 270_000L..300_000L)
-        }
+        assertEquals(30_000L..60_000L, idleInterval(reading = false))
+        assertEquals(90_000L..150_000L, idleInterval(reading = true))
     }
 }

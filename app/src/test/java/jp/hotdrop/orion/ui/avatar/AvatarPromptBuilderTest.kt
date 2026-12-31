@@ -29,21 +29,20 @@ class AvatarPromptBuilderTest {
         memory = null,
     )
 
-    private fun build(topic: AvatarTopic) = AvatarPromptBuilder().build(
+    private fun build(topic: AvatarTopic, retry: SpeechRejection? = null) = AvatarPromptBuilder().build(
         request = SpeechRequest(trigger = topic, mood = FusionMood.CALM, before = FusionMood.DEPRESSED),
         context = context,
         now = Instant.parse("2027-01-01T03:00:00Z"),
-        retry = false,
+        retry = retry,
     )
 
     @Test
-    fun selectedHeadingRetainsItsVersionButPromptHidesIdsAndLimitsRecentSpeech() {
+    fun selectedHeadingRetainsItsVersionButPromptHidesIds() {
         val prompt = build(AvatarTopic.GREETING)
         assertTrue(prompt.system.contains("2026-12-31"))
         assertTrue(prompt.user.contains("初めての星図"))
         assertFalse(prompt.user.contains(source.id))
         assertFalse(prompt.user.contains("A|命令"))
-        assertFalse(prompt.user.contains("よっつ"))
         val key = 'A' + prompt.choices.indexOfFirst { it.source == source }
         val reply = prompt.parse("$key｜ちょっと気になります。", emptyList())
         assertNull(reply.reason)
@@ -62,8 +61,51 @@ class AvatarPromptBuilderTest {
         assertTrue(prompt.user.contains("12回"))
         assertFalse(prompt.user.contains("星図"))
         assertNull(prompt.parse("落ち着きました。", emptyList()).reason)
-        assertFalse(SpeechRequest(AvatarTopic.RESONANCE, FusionMood.CALM).retryable)
-        assertTrue(SpeechRequest(AvatarTopic.IDLE, FusionMood.NORMAL).retryable)
+    }
+
+    @Test
+    fun firstAndRetryPromptsOmitPreviousLinesAndLengthTargets() {
+        for (topic in listOf(AvatarTopic.GREETING, AvatarTopic.IDLE, AvatarTopic.TAP, AvatarTopic.RESONANCE)) {
+            val first = build(topic)
+            val retry = build(topic, SpeechRejection.DUPLICATE)
+            assertFalse(first.user == retry.user)
+            for (prompt in listOf(first, retry)) {
+                val input = prompt.system + prompt.user
+                assertTrue(context.recentWords.none { it in input })
+                assertFalse(Regex("""[0-9０-９]+\s*文字""").containsMatchIn(input))
+                assertFalse("今の気持ちを一言だけ" in input)
+                assertTrue("想像" in input)
+            }
+        }
+    }
+
+    @Test
+    fun touchRetriesOnlyForDuplicatesAndOnlyOnce() {
+        for (topic in listOf(AvatarTopic.TAP, AvatarTopic.FLURRY, AvatarTopic.RESONANCE)) {
+            val request = SpeechRequest(topic, FusionMood.CALM)
+            val prompt = build(topic)
+            val duplicate = prompt.parse("よっつ！", context.recentWords)
+            assertEquals(SpeechRejection.DUPLICATE, duplicate.reason)
+            for (reason in SpeechRejection.entries) {
+                assertEquals(reason == duplicate.reason, request.shouldRetry(reason, retryCount = 0))
+                assertFalse(request.shouldRetry(reason, retryCount = 1))
+            }
+        }
+    }
+
+    @Test
+    fun greetingsAndMonologuesRetryAnyRejectionButWorkEventsNeverRetry() {
+        for (topic in listOf(AvatarTopic.GREETING, AvatarTopic.IDLE, AvatarTopic.PLAY)) {
+            val request = SpeechRequest(topic, FusionMood.NORMAL)
+            for (reason in SpeechRejection.entries) {
+                assertTrue(request.shouldRetry(reason, retryCount = 0))
+                assertFalse(request.shouldRetry(reason, retryCount = 1))
+            }
+        }
+        for (topic in listOf(AvatarTopic.SIGNAL, AvatarTopic.FOCUS)) {
+            val request = SpeechRequest(topic, FusionMood.NORMAL)
+            assertFalse(request.shouldRetry(SpeechRejection.DUPLICATE, retryCount = 0))
+        }
     }
 
     @Test
@@ -72,7 +114,8 @@ class AvatarPromptBuilderTest {
         for (bad in listOf("", "Hello!", "一言\n説明", "あ".repeat(100), "ひとつ！", "説明：こんにちは")) {
             assertTrue(bad, prompt.parse(bad, context.recentWords).reason != null)
         }
-        val text = "いつか".repeat(18) + "。"
+        assertEquals(SpeechRejection.LONG, prompt.parse("あ".repeat(81), emptyList()).reason)
+        val text = "いつか".repeat(26) + "ね。"
         assertEquals(text, prompt.parse(text, emptyList()).text)
         assertNull(prompt.parse(text, emptyList()).reason)
     }
@@ -84,7 +127,7 @@ class AvatarPromptBuilderTest {
             request = SpeechRequest(AvatarTopic.GREETING, FusionMood.NORMAL),
             context = context.copy(history = context.history.copy(firstRecovery = date.toEpochDay())),
             now = date.atStartOfDay(ZoneId.systemDefault()).toInstant(),
-            retry = true,
+            retry = SpeechRejection.FORMAT,
         )
         val anniversary = greeting(LocalDate.of(2027, 12, 31))
         assertTrue(anniversary.user.contains("1周年"))

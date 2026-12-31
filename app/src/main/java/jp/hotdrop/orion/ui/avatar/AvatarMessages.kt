@@ -58,7 +58,7 @@ internal fun AvatarMessages(
 
     LaunchedEffect(stage.lastActivity, reading, shown, pending) {
         if (shown != null || pending != null) return@LaunchedEffect
-        delay(idleInterval(reading))
+        delay(idleInterval(reading).random())
         if (touch.busy || touch.gesture == Gesture.HOLD) return@LaunchedEffect
         val play = stage.play.takeIf { touch.gesture == Gesture.PLAY }
         speech.request(

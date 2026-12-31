@@ -112,6 +112,7 @@ internal fun AvatarLayer(
     AvatarEffects(
         stage = stage,
         enabled = enabled,
+        reading = reading,
         engine = engine,
         neural = neural,
     )

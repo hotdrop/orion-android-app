@@ -25,6 +25,7 @@ internal val heartbeatTimes = longArrayOf(400L, 540L, 1_030L, 1_170L)
 internal fun AvatarEffects(
     stage: AvatarStage,
     enabled: Boolean,
+    reading: Boolean,
     engine: EngineMonitor?,
     neural: NeuralState,
 ) {
@@ -45,11 +46,12 @@ internal fun AvatarEffects(
             }
         }
     }
-    LaunchedEffect(lifecycle, stage) {
+    val interval = neural.gestureInterval(reading)
+    LaunchedEffect(lifecycle, stage, interval) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             stage.onEvent(AvatarEvent.Resume)
             while (true) {
-                delay(Random.nextLong(25_000L, 46_000L))
+                delay(interval.random())
                 if (!touch.busy && touch.gesture == Gesture.STILL) {
                     stage.onEvent(AvatarEvent.Idle(Random.nextInt(100)))
                     if (current.playful) {
