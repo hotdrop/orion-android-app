@@ -323,6 +323,30 @@ private fun NeuralPreview(@PreviewParameter(NeuralPreviews::class) sample: Neura
     }
 }
 
+/** 推論中の光と軌跡を、気分ごとにSYSTEMと通常の大きさで比較する。 */
+@Preview(showBackground = true, backgroundColor = 0xFF030812, widthDp = 960)
+@Composable
+private fun GatheringPreview() {
+    OrionTheme {
+        Column {
+            for (group in FusionMood.entries.chunked(3)) {
+                for (diameter in listOf(320.dp, AvatarDiameter)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                        for (mood in group) {
+                            FusionOrb(
+                                mood = mood,
+                                active = false,
+                                modifier = Modifier.size(diameter),
+                                neural = NeuralState(EnginePhase.GENERATING),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** 拡大時は吹き出しが気分の選択欄を覆わないことを確認する。 */
 @Preview(widthDp = 360, heightDp = 520, showBackground = true)
 @Composable

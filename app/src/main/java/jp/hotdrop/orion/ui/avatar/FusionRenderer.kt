@@ -150,6 +150,7 @@ internal class FusionRenderer {
             fixed = fixedProgress != null,
             small = compact,
             tint = rimTint,
+            coreTint = coreTint,
             play = if (gesture == Gesture.PLAY) play else null,
             gestureProgress = progress,
             gathering = gathering,

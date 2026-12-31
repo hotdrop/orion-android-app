@@ -53,6 +53,7 @@ internal class NeuralRenderer {
     private var sleep = 0f
     private var result = 0f
     private var compact = false
+    private var coreColor = Color.WHITE
     private var rimColor = Color.WHITE
     var focus = 0f
         private set
@@ -66,6 +67,7 @@ internal class NeuralRenderer {
         fixed: Boolean,
         small: Boolean,
         tint: Int,
+        coreTint: Int,
         play: NeuralPlay?,
         gestureProgress: Float,
         gathering: Float,
@@ -80,6 +82,7 @@ internal class NeuralRenderer {
         warning = state.warning
         compact = small
         rimColor = tint
+        coreColor = coreTint
         age = if (fixed) 0.85f else time - entered
         game = if (state.playful) play else null
         progress = gestureProgress
@@ -273,7 +276,7 @@ internal class NeuralRenderer {
         }
         val pulse = if (thinking) 1f + 3f * arrival else sin(age * 120f * RAD)
         val radius = (4f + pulse + 4f * beat + 5f * release + 12f * wake + 6f * result) * power
-        pen.color = Color.WHITE
+        pen.color = if (thinking) coreColor else Color.WHITE
         pen.style = Paint.Style.STROKE
         pen.strokeWidth = if (compact) 1.8f else 1f
         pen.alpha = 175
@@ -309,11 +312,10 @@ internal class NeuralRenderer {
             trails[i * 4 + 2] = x + dx * tail
             trails[i * 4 + 3] = y + dy * tail
         }
-        pen.color = rimColor
+        pen.color = coreColor
         pen.strokeWidth = if (compact) 5f else 3f
         pen.alpha = 125
         canvas.drawLines(trails, pen)
-        pen.color = signal
         pen.strokeWidth = if (compact) 2.3f else 1.2f
         pen.alpha = 210
         canvas.drawLines(trails, pen)
@@ -333,7 +335,7 @@ internal class NeuralRenderer {
         val midY = (y + endY) / 2f + 18f * cos(angle)
         val u = 1f - distance
         val light = sin(distance * PI.toFloat()).coerceAtLeast(0f)
-        pen.color = signal
+        pen.color = if (phase == EnginePhase.GENERATING) coreColor else signal
         pen.style = Paint.Style.STROKE
         pen.strokeWidth = if (compact) 1.7f else 0.9f
         pen.alpha = (light * if (dim) 55 else 145).toInt()
