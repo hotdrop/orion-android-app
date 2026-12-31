@@ -28,6 +28,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import jp.hotdrop.orion.model.intelligence.normalizeKeyword
 import jp.hotdrop.orion.ui.theme.OrionAmber
+import jp.hotdrop.orion.ui.avatar.trackAvatarInput
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionPanel
@@ -178,7 +179,7 @@ fun RecordFields(
 ) {
     OutlinedTextField(
         value = body,
-        onValueChange = onBody,
+        onValueChange = trackAvatarInput(onBody),
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(if (focus) "ChatGPT Analysis *" else "Signal *") },
@@ -188,7 +189,7 @@ fun RecordFields(
     if (focus) {
         OutlinedTextField(
             value = note,
-            onValueChange = onNote,
+            onValueChange = trackAvatarInput(onNote),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             label = { Text("My Note") },
@@ -198,7 +199,7 @@ fun RecordFields(
     }
     OutlinedTextField(
         value = keywords,
-        onValueChange = onKeywords,
+        onValueChange = trackAvatarInput(onKeywords),
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text("Keywords — 1行に1つ") },

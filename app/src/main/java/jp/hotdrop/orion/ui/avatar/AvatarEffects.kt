@@ -1,9 +1,5 @@
 package jp.hotdrop.orion.ui.avatar
 
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioManager
-import android.media.SoundPool
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.Composable
@@ -16,7 +12,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import jp.hotdrop.orion.R
 import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.data.llm.EnginePhase
 import jp.hotdrop.orion.model.AvatarEvent
@@ -42,7 +37,11 @@ internal fun AvatarEffects(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             engine?.completions?.collect { operation ->
                 stage.pulse = NeuralPulse(operation, SystemClock.uptimeMillis())
-                if (operation == EnginePhase.LOADING) stage.awakening?.invoke()
+                if (operation == EnginePhase.LOADING &&
+                    touch.gesture != Gesture.HOLD && touch.gesture != Gesture.RELEASE
+                ) {
+                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                }
             }
         }
     }
@@ -89,38 +88,11 @@ internal fun AvatarEffects(
     }
 
     DisposableEffect(view, touch) {
-        val context = view.context
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val pool = SoundPool.Builder()
-            .setMaxStreams(1)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .build()
-        val sound = pool.load(context, R.raw.resonance, 1)
-        val boot = pool.load(context, R.raw.awakening, 1)
-        stage.awakening = {
-            if (touch.gesture != Gesture.HOLD && touch.gesture != Gesture.RELEASE) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                    pool.play(boot, 0.42f, 0.42f, 0, 0, 1f)
-                }
-            }
-        }
         touch.feedback = {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            // 読み込み前の完了音は遅延再生しない。サイレントとバイブ時は触覚と光だけ。
-            if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                pool.play(sound, 0.45f, 0.45f, 0, 0, 1f)
-            }
         }
         onDispose {
-            stage.awakening = null
             touch.feedback = null
-            pool.release()
             touch.show(Gesture.STILL)
         }
     }

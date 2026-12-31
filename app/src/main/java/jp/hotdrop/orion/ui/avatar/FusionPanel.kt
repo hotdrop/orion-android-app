@@ -31,6 +31,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -322,6 +324,27 @@ private fun NeuralPreview(@PreviewParameter(NeuralPreviews::class) sample: Neura
                     play = sample.play,
                 )
             }
+        }
+    }
+}
+
+/** 拡大時は吹き出しが気分の選択欄を覆わないことを確認する。 */
+@Preview(widthDp = 360, heightDp = 520, showBackground = true)
+@Composable
+private fun SystemReplyPreview() {
+    OrionTheme {
+        Box(Modifier.background(OrionDeepNavy)) {
+            FusionPanel(active = false)
+            val density = LocalDensity.current
+            HologramBubble(
+                line = AvatarLine(AvatarLines.reply(FusionMood.NORMAL), 0L),
+                mood = FusionMood.NORMAL,
+                center = with(density) { Offset(180.dp.toPx(), 184.dp.toPx()) },
+                diameter = with(density) { 320.dp.toPx() },
+                footer = 0f,
+                system = true,
+                onDismiss = {},
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package jp.hotdrop.orion.ui.avatar
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,7 +39,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import jp.hotdrop.orion.data.llm.EngineMonitor
 import jp.hotdrop.orion.model.AvatarEvent
 import jp.hotdrop.orion.model.AvatarPosition
@@ -49,9 +54,10 @@ import kotlinx.coroutines.flow.map
 /** SYSTEMのスクロールに追従する表示枠。座標は同じComposeルート内で共有する。 */
 internal class AvatarStage(val onEvent: (AvatarEvent) -> Unit) {
     val touch = AvatarTouch(onEvent)
+    var lastActivity by mutableLongStateOf(SystemClock.uptimeMillis())
+    var lastInput by mutableLongStateOf(0L)
     var pulse by mutableStateOf<NeuralPulse?>(null)
     var play by mutableStateOf(NeuralPlay.CHASE)
-    var awakening: (() -> Unit)? = null
     var unlocked by mutableStateOf(false)
     var frame by mutableStateOf<Rect?>(null)
     var mood by mutableStateOf(FusionMood.NORMAL)
@@ -72,10 +78,13 @@ internal fun AvatarLayer(
     system: Boolean,
     report: Boolean,
     welcome: Boolean,
+    reading: Boolean = report,
     engine: EngineMonitor? = null,
     modifier: Modifier = Modifier,
 ) {
     val preview = LocalInspectionMode.current
+    var greet by remember { mutableStateOf(welcome) }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val arrival = remember { Animatable(if (welcome && !preview) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (arrival.value < 1f) arrival.animateTo(1f, tween(850))
@@ -208,6 +217,20 @@ internal fun AvatarLayer(
                 }
                 .then(gestures),
         )
+        if (!preview && enabled && lifecycle == Lifecycle.State.RESUMED &&
+            location.y in 0f..height && width > margin * 2
+        ) {
+            AvatarMessages(
+                stage = stage,
+                welcome = greet,
+                onGreetingStarted = { greet = false },
+                reading = reading,
+                system = system,
+                center = location,
+                diameter = size,
+                footer = footer,
+            )
+        }
     }
 }
 

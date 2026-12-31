@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import jp.hotdrop.orion.ui.avatar.trackAvatarInput
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionError
 
@@ -50,7 +51,7 @@ internal fun ReportScreen(
             state.editing -> {
                 OutlinedTextField(
                     value = state.source,
-                    onValueChange = onChange,
+                    onValueChange = trackAvatarInput(onChange),
                     label = { Text("MARKDOWN") },
                     placeholder = { Text("レポートの原文を貼り付けてください") },
                     readOnly = state.busy,

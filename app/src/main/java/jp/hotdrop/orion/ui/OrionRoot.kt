@@ -1,5 +1,6 @@
 package jp.hotdrop.orion.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -151,7 +154,18 @@ internal fun OrionAppShell(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .consumeWindowInsets(innerPadding),
+                .consumeWindowInsets(innerPadding)
+                .pointerInput(stage) {
+                    // 操作を消費せず、スクロールやタップの終了から無操作時間を数える。
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.any { it.pressed != it.previousPressed }) {
+                                stage.lastActivity = SystemClock.uptimeMillis()
+                            }
+                        }
+                    }
+                },
         ) {
             CompositionLocalProvider(LocalAvatarStage provides stage) {
                 navHost(navController, Modifier.fillMaxSize())
@@ -165,6 +179,7 @@ internal fun OrionAppShell(
                     system = currentRoute == OrionTopLevelDestination.System.route,
                     report = currentRoute == OrionDestination.IMPORT_ROUTE || currentRoute == OrionDestination.REPORT_ROUTE,
                     welcome = !greeted,
+                    reading = isShowingSecondaryDestination,
                 )
             }
             // ロック中にもNavHostは初期化するが、出迎えは解除後の一回だけ。
