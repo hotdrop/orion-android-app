@@ -9,12 +9,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import jp.hotdrop.orion.ui.incoming.IncomingIntelligenceRoute
-import jp.hotdrop.orion.ui.incoming.memo.IncomingMemoRoute
-import jp.hotdrop.orion.ui.intelligence.analysis.AnalysisRoute
+import jp.hotdrop.orion.ui.incoming.report.ReportRoute
 import jp.hotdrop.orion.ui.intelligence.ArchiveRoute
 import jp.hotdrop.orion.ui.intelligence.RecordDetailRoute
 import jp.hotdrop.orion.ui.intelligence.RecordEditorRoute
-import jp.hotdrop.orion.ui.settings.SettingsRoute
+import jp.hotdrop.orion.ui.intelligence.analysis.AnalysisRoute
+import jp.hotdrop.orion.ui.system.SystemRoute
 
 /**
  * トップレベル画面と記録の詳細・編集・分析の遷移を定義する。
@@ -30,22 +30,20 @@ fun OrionNavHost(
         startDestination = startDestination.route,
         modifier = modifier,
     ) {
+        composable(OrionTopLevelDestination.System.route) {
+            SystemRoute()
+        }
         composable(OrionTopLevelDestination.Incoming.route) {
             IncomingIntelligenceRoute(
-                onOpenSettings = {
-                    navController.navigate(OrionDestination.SETTINGS_ROUTE) {
-                        launchSingleTop = true
-                    }
-                },
-                onEditMemo = { id -> navController.navigate(OrionDestination.incomingMemoRoute(id)) },
-                modifier = Modifier,
+                onImport = { navController.navigate(OrionDestination.IMPORT_ROUTE) },
+                onRead = { id -> navController.navigate(OrionDestination.reportRoute(id)) },
             )
         }
-        composable(
-            route = OrionDestination.INCOMING_MEMO_ROUTE,
-            arguments = listOf(navArgument(OrionDestination.INCOMING_DOCUMENT_ID) { type = NavType.StringType }),
-        ) {
-            IncomingMemoRoute(onClose = { navController.popBackStack() })
+        composable(OrionDestination.IMPORT_ROUTE) {
+            ReportRoute(onClose = { navController.popBackStack() })
+        }
+        composable(OrionDestination.REPORT_ROUTE) {
+            ReportRoute(onClose = { navController.popBackStack() })
         }
         composable(OrionTopLevelDestination.Archive.route) {
             ArchiveRoute(
@@ -106,9 +104,6 @@ fun OrionNavHost(
                     }
                 },
             )
-        }
-        composable(OrionDestination.SETTINGS_ROUTE) {
-            SettingsRoute(modifier = Modifier)
         }
     }
 }

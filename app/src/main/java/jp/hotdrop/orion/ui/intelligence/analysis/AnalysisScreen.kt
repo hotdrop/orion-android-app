@@ -19,6 +19,7 @@ import androidx.compose.ui.window.Dialog
 import jp.hotdrop.orion.model.intelligence.AnalysisDraft
 import jp.hotdrop.orion.model.intelligence.appendKeyword
 import jp.hotdrop.orion.model.intelligence.parseKeywords
+import jp.hotdrop.orion.ui.avatar.AvatarClearance
 import jp.hotdrop.orion.ui.intelligence.components.ConfirmationContent
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleAction
 import jp.hotdrop.orion.ui.intelligence.components.ConsoleMessage
@@ -54,7 +55,7 @@ fun AnalysisScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(scrollState)
-            .padding(16.dp),
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = AvatarClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.loading) {

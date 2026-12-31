@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +28,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import jp.hotdrop.orion.model.intelligence.normalizeKeyword
 import jp.hotdrop.orion.ui.theme.OrionAmber
+import jp.hotdrop.orion.ui.avatar.trackAvatarInput
 import jp.hotdrop.orion.ui.theme.OrionCyan
 import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionPanel
@@ -103,7 +103,6 @@ fun RecordPanel(
 /**
  * 保存された表示名を維持し、幅に応じて折り返してKeywordを並べる。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeywordLabels(keywords: List<String>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -180,7 +179,7 @@ fun RecordFields(
 ) {
     OutlinedTextField(
         value = body,
-        onValueChange = onBody,
+        onValueChange = trackAvatarInput(onBody),
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(if (focus) "ChatGPT Analysis *" else "Signal *") },
@@ -190,7 +189,7 @@ fun RecordFields(
     if (focus) {
         OutlinedTextField(
             value = note,
-            onValueChange = onNote,
+            onValueChange = trackAvatarInput(onNote),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             label = { Text("My Note") },
@@ -200,7 +199,7 @@ fun RecordFields(
     }
     OutlinedTextField(
         value = keywords,
-        onValueChange = onKeywords,
+        onValueChange = trackAvatarInput(onKeywords),
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text("Keywords — 1行に1つ") },
@@ -213,7 +212,6 @@ fun RecordFields(
 /**
  * 候補を選択操作として表示する。正規化後に一致する選択済みの語は再選択させない。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeywordCandidates(
     candidates: List<String>,

@@ -1,103 +1,90 @@
 package jp.hotdrop.orion.data
 
-import jp.hotdrop.orion.data.remote.GoogleDocumentMimeType
-import jp.hotdrop.orion.data.remote.GoogleDriveFile
-import jp.hotdrop.orion.data.remote.GoogleDriveFolderMimeType
-import jp.hotdrop.orion.data.remote.GoogleDriveRemoteDataSource
-import jp.hotdrop.orion.data.remote.WordDocumentMimeType
+import androidx.room.withTransaction
+import java.util.UUID
+import javax.inject.Inject
+import jp.hotdrop.orion.data.local.OrionDatabase
 import jp.hotdrop.orion.data.local.dao.IncomingIntelligenceDao
 import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceEntity
-import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceRecord
-import jp.hotdrop.orion.data.local.entity.toRecord
-import java.util.ArrayDeque
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
+import jp.hotdrop.orion.data.local.updateHistory
+import jp.hotdrop.orion.model.AvatarSource
+import jp.hotdrop.orion.model.AvatarTopic
+import jp.hotdrop.orion.model.ReportBlock
+import jp.hotdrop.orion.model.parseReport
+import jp.hotdrop.orion.model.reportTitle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-@Singleton
-class IncomingIntelligenceRepository @Inject constructor(
+/**
+ * プレビューは保存時に解析した内容を使い、長い原文の二重解析を避ける。
+ */
+data class SavedReport(
+    val id: String,
+    val blocks: List<ReportBlock>
+)
+
+/**
+ * 端末内のレポートを管理する。同名の再取り込みにも独立したIDを発行する。
+ */
+class IncomingIntelligenceRepository internal constructor(
     private val dao: IncomingIntelligenceDao,
-    private val remoteDataSource: GoogleDriveRemoteDataSource,
+    private val database: OrionDatabase? = null,
+    private val memory: AvatarMemoryRepository? = null,
 ) {
-    fun observeDocuments(rootFolderId: String): Flow<List<IncomingIntelligenceRecord>> {
-        return dao.observeDocuments(rootFolderId).map { entities ->
-            entities.map { it.toRecord() }
+    @Inject
+    constructor(database: OrionDatabase, memory: AvatarMemoryRepository) :
+        this(database.incomingIntelligenceDao(), database, memory)
+
+    fun observe() = dao.observe()
+
+    suspend fun find(id: String) = dao.find(id)
+
+    /** 長文のタイトル抽出をUIスレッドから外し、原文の改行や空白はそのまま保存する。 */
+    suspend fun save(id: String?, markdown: String): SavedReport {
+        val [title, blocks] = withContext(Dispatchers.Default) {
+            val parsed = parseReport(markdown)
+            reportTitle(markdown, parsed) to parsed
         }
-    }
-
-    fun observeLastSyncedAt(rootFolderId: String): Flow<Long?> {
-        return dao.observeLastSyncedAt(rootFolderId)
-    }
-
-    suspend fun synchronize(rootFolderId: String, accessToken: String) {
-        val cachedById = dao.getDocuments(rootFolderId).associateBy { it.driveFileId }
-        val remoteDocuments = fetchAllDocuments(rootFolderId, accessToken)
-        val entities = remoteDocuments.map { document ->
-            val cached = cachedById[document.file.id]
-            IncomingIntelligenceEntity(
-                rootFolderId = rootFolderId,
-                driveFileId = document.file.id,
-                title = document.file.name,
-                modifiedAt = document.file.modifiedAt,
-                relativePath = document.relativePath,
-                webUrl = document.file.webViewLink ?: "https://drive.google.com/open?id=${document.file.id}",
-                isNew = cached == null || cached.isNew || cached.modifiedAt < document.file.modifiedAt,
-            )
+        val now = System.currentTimeMillis()
+        if (id != null) {
+            check(dao.edit(id = id, markdown = markdown, title = title, now = now) == 1)
+            memory?.forget(AvatarTopic.REPORT, id)
+            return SavedReport(id, blocks)
         }
-        // The cache is replaced only after the complete traversal succeeds.
-        dao.replaceForRoot(rootFolderId, entities, System.currentTimeMillis())
-    }
-
-    suspend fun markOpened(rootFolderId: String, driveFileId: String) {
-        dao.markOpened(rootFolderId, driveFileId)
-    }
-
-    private suspend fun fetchAllDocuments(
-        rootFolderId: String,
-        accessToken: String,
-    ): List<RemoteDocument> {
-        val pendingFolders = ArrayDeque<FolderToScan>()
-        val visitedFolderIds = mutableSetOf<String>()
-        val documents = mutableListOf<RemoteDocument>()
-        pendingFolders += FolderToScan(rootFolderId, relativePath = "")
-
-        while (pendingFolders.isNotEmpty()) {
-            val folder = pendingFolders.removeFirst()
-            if (!visitedFolderIds.add(folder.id)) continue
-            remoteDataSource.listChildren(accessToken, folder.id).forEach { file ->
-                when (file.mimeType) {
-                    GoogleDriveFolderMimeType -> pendingFolders += FolderToScan(
-                        id = file.id,
-                        relativePath = joinPath(folder.relativePath, file.name),
-                    )
-                    GoogleDocumentMimeType,
-                    WordDocumentMimeType,
-                    -> documents += RemoteDocument(
-                        file = file,
-                        relativePath = folder.relativePath.ifEmpty { "/" },
-                    )
-                }
-            }
-        }
-        return documents.sortedByDescending { it.file.modifiedAt }
-    }
-
-    private fun joinPath(parent: String, child: String): String {
-        return if (parent.isEmpty()) {
-            child
+        val newId = UUID.randomUUID().toString()
+        val report = IncomingIntelligenceEntity(
+            id = newId,
+            title = title,
+            markdown = markdown,
+            createdAt = now,
+            updatedAt = now,
+        )
+        if (database == null) {
+            dao.insert(report)
         } else {
-            "$parent/$child"
+            database.withTransaction {
+                dao.insert(report)
+                database.updateHistory { it.copy(reports = it.reports + 1) }
+            }
+            memory?.work(AvatarSource(AvatarTopic.REPORT, newId, now), now)
         }
+        return SavedReport(newId, blocks)
+    }
+
+    suspend fun markRead(id: String) {
+        check(dao.markRead(id) == 1)
+        val version = database?.avatarHistoryDao()?.reportVersion(id) ?: return
+        memory?.work(
+            source = AvatarSource(AvatarTopic.REPORT, id, version),
+            now = System.currentTimeMillis(),
+            reading = true,
+        )
+    }
+
+    suspend fun toggleFavorite(id: String) = check(dao.toggleFavorite(id) == 1)
+
+    suspend fun delete(id: String) {
+        check(dao.delete(id) == 1)
+        memory?.forget(AvatarTopic.REPORT, id)
     }
 }
-
-private data class FolderToScan(
-    val id: String,
-    val relativePath: String,
-)
-
-private data class RemoteDocument(
-    val file: GoogleDriveFile,
-    val relativePath: String,
-)

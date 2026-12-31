@@ -2,25 +2,22 @@ package jp.hotdrop.orion.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
+import jp.hotdrop.orion.data.local.dao.AvatarHistoryDao
 import jp.hotdrop.orion.data.local.dao.IncomingIntelligenceDao
-import jp.hotdrop.orion.data.local.dao.IncomingPersonalDao
-import jp.hotdrop.orion.data.local.dao.SettingsDao
 import jp.hotdrop.orion.data.local.dao.SignalFocusDao
+import jp.hotdrop.orion.data.local.entity.AvatarHistory
 import jp.hotdrop.orion.data.local.entity.FocusCheckpointEntity
 import jp.hotdrop.orion.data.local.entity.FocusDraftEntity
 import jp.hotdrop.orion.data.local.entity.FocusEntity
 import jp.hotdrop.orion.data.local.entity.FocusKeywordEntity
 import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceEntity
-import jp.hotdrop.orion.data.local.entity.IncomingIntelligenceSyncStateEntity
-import jp.hotdrop.orion.data.local.entity.IncomingPersonalEntity
-import jp.hotdrop.orion.data.local.entity.SettingsEntity
 import jp.hotdrop.orion.data.local.entity.SignalEntity
 import jp.hotdrop.orion.data.local.entity.SignalKeywordEntity
 
 @Database(
     entities = [
-        IncomingPersonalEntity::class,
-        SettingsEntity::class,
+        AvatarHistory::class,
         SignalEntity::class,
         FocusEntity::class,
         SignalKeywordEntity::class,
@@ -28,15 +25,12 @@ import jp.hotdrop.orion.data.local.entity.SignalKeywordEntity
         FocusDraftEntity::class,
         FocusCheckpointEntity::class,
         IncomingIntelligenceEntity::class,
-        IncomingIntelligenceSyncStateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class OrionDatabase : RoomDatabase() {
-    abstract fun incomingPersonalDao(): IncomingPersonalDao
-
-    abstract fun settingsDao(): SettingsDao
+    abstract fun avatarHistoryDao(): AvatarHistoryDao
 
     abstract fun signalFocusDao(): SignalFocusDao
 
@@ -44,5 +38,15 @@ abstract class OrionDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "orion.db"
+    }
+}
+
+/** 読み取りから書き込みまで直列化し、他の画面で確定した実績を上書きしない。 */
+internal suspend fun OrionDatabase.updateHistory(change: (AvatarHistory) -> AvatarHistory) {
+    withTransaction {
+        val dao = avatarHistoryDao()
+        val current = dao.history() ?: AvatarHistory()
+        val next = change(current)
+        if (next != current) dao.save(next)
     }
 }

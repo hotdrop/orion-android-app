@@ -16,6 +16,7 @@ import jp.hotdrop.orion.ui.authentication.AndroidBiometricAuthenticator
 import jp.hotdrop.orion.ui.authentication.AuthenticationViewModel
 import jp.hotdrop.orion.ui.authentication.BiometricAuthenticator
 import jp.hotdrop.orion.ui.authentication.OrionSecureScreen
+import jp.hotdrop.orion.ui.authentication.uistate.AuthenticationUiState
 import jp.hotdrop.orion.ui.theme.OrionTheme
 
 @AndroidEntryPoint
@@ -48,13 +49,15 @@ class MainActivity : FragmentActivity() {
                     onOpenSecuritySettings = ::openSecuritySettings,
                     onClose = ::finish,
                 ) {
-                    OrionRoot()
+                    OrionRoot(unlocked = authenticationUiState == AuthenticationUiState.Unlocked)
                 }
             }
         }
     }
 
-    /** 端末で設定画面を起動できない場合も認証画面に留め、手動設定へ案内する。 */
+    /**
+     * 端末で設定画面を起動できない場合も認証画面に留め、手動設定へ案内する。
+     */
     private fun openSecuritySettings() {
         try {
             startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))

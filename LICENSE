@@ -1,0 +1,66 @@
+Orion Personal Use License
+Version 1.0
+
+Copyright (c) 2026 hotdrop
+All Rights Reserved.
+
+1. Scope
+
+This license applies to all original components of Orion,
+including but not limited to source code, user interfaces,
+avatar designs, animations, shaders, visual assets,
+and documentation (collectively, the "Software").
+
+2. Permissions
+
+Permission is hereby granted, free of charge, to any
+individual to:
+
+- View and study the Software.
+- Download, build, and run the Software for personal,
+  non-commercial purposes.
+- Modify the Software for private, non-commercial use.
+- Incorporate portions of the Software into private,
+  non-commercial personal projects.
+
+3. Restrictions
+
+Without prior written permission from the copyright holder,
+you may not:
+
+- Use the Software for commercial purposes.
+- Distribute, publish, sell, rent, or sublicense the
+  Software or any modified versions thereof.
+- Incorporate the Software into publicly distributed
+  applications, products, or services.
+- Re-license the Software under different terms.
+- Remove or alter any copyright or license notices.
+
+4. Ownership
+
+All rights not expressly granted under this license are
+reserved by the copyright holder.
+
+No ownership rights are transferred under this license.
+
+5. Third-Party Components
+
+Third-party libraries, dependencies, and assets remain
+subject to their respective licenses.
+
+6. Exceptions
+
+Nothing in this license restricts rights granted under
+applicable law or the GitHub Terms of Service.
+
+7. Disclaimer of Warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW,
+THE COPYRIGHT HOLDER SHALL NOT BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF
+THE SOFTWARE.

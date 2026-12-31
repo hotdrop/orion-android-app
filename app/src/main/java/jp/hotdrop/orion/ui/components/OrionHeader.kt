@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jp.hotdrop.orion.navigation.OrionTopLevelDestination
 import jp.hotdrop.orion.ui.theme.OrionCyan
-import jp.hotdrop.orion.ui.theme.OrionCyanMuted
 import jp.hotdrop.orion.ui.theme.OrionPanel
 import jp.hotdrop.orion.ui.theme.OrionTheme
 
@@ -37,7 +36,6 @@ import jp.hotdrop.orion.ui.theme.OrionTheme
 fun OrionHeader(
     title: String,
     isShowingBackNavigation: Boolean,
-    onSettingsClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -45,9 +43,8 @@ fun OrionHeader(
         modifier = modifier
             .fillMaxWidth()
             .background(OrionPanel)
-            .border(width = 1.dp, color = OrionCyanMuted.copy(alpha = 0.55f))
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -55,11 +52,11 @@ fun OrionHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OrionSystemStatus(title, Modifier.weight(1f).padding(end = 8.dp))
-            OrionHeaderAction(
-                label = if (isShowingBackNavigation) "RETURN" else "CONFIG",
-                accessibilityLabel = if (isShowingBackNavigation) "前の画面へ戻る" else "Settingsを開く",
-                onClick = if (isShowingBackNavigation) onBackClick else onSettingsClick,
-            )
+            if (isShowingBackNavigation) {
+                OrionHeaderAction(
+                    onClick = onBackClick,
+                )
+            }
         }
     }
 }
@@ -94,8 +91,6 @@ private fun OrionSystemStatus(
 
 @Composable
 private fun OrionHeaderAction(
-    label: String,
-    accessibilityLabel: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -103,12 +98,12 @@ private fun OrionHeaderAction(
             .heightIn(min = 48.dp)
             .border(1.dp, OrionCyan, CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = accessibilityLabel }
+            .semantics { contentDescription = "前の画面へ戻る" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "[ $label ]",
+            text = "[ RETURN ]",
             color = OrionCyan,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -124,8 +119,15 @@ private fun OrionHeaderPreview() {
         OrionHeader(
             title = OrionTopLevelDestination.Incoming.title,
             isShowingBackNavigation = false,
-            onSettingsClick = {},
             onBackClick = {},
         )
+    }
+}
+
+@Preview
+@Composable
+private fun ReportHeaderPreview() {
+    OrionTheme {
+        OrionHeader(title = "REPORT", isShowingBackNavigation = true, onBackClick = {})
     }
 }
