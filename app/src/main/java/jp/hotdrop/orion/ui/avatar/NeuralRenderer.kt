@@ -11,6 +11,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private const val SEGMENTS = 12
+private const val WAVES = 3
 private const val RING = 113f
 private const val RAD = (PI / 180).toFloat()
 
@@ -18,10 +20,13 @@ private const val RAD = (PI / 180).toFloat()
 internal class NeuralRenderer {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
+    private val trails = FloatArray(SEGMENTS * 4)
+    private val heads = FloatArray(SEGMENTS * 2)
+
     // 目盛りの間隔は固定。角度だけCanvasで変えて60本を一括描画する。
-    private val ticks = FloatArray(12 * 5 * 4).apply {
+    private val ticks = FloatArray(SEGMENTS * 5 * 4).apply {
         var index = 0
-        for (segment in 0 until 12) {
+        for (segment in 0 until SEGMENTS) {
             for (tick in -2..2) {
                 val angle = (segment * 30f + tick * 5f) * RAD
                 val end = if (tick == 0) 119f else 116f
@@ -135,14 +140,14 @@ internal class NeuralRenderer {
         val breath = sin(age * 72f * RAD)
         val formation = ((age - 0.4f) / 0.8f).coerceIn(0f, 1f)
         val fade = (1f - age / 0.8f).coerceIn(0.12f, 1f)
-        for (i in 0 until 12) {
-            val angle = rotation + i * 30f - 90f
+        for (i in 0 until SEGMENTS) {
+            val angle = sourceAngle(i)
             val intensity = when (phase) {
                 EnginePhase.OFFLINE, EnginePhase.CHECKING -> 0f
                 EnginePhase.COPYING -> if (i % 3 == 0) 0.52f else 0.13f
                 EnginePhase.VERIFYING -> if (i % 2 == 0) 0.6f else 0.18f
                 EnginePhase.STANDBY -> 0.24f + 0.09f * breath + sleep * 0.48f
-                EnginePhase.LOADING -> if (i % 3 == 0 || i < formation * 12f) 0.8f else 0.11f
+                EnginePhase.LOADING -> if (i % 3 == 0 || i < formation * SEGMENTS) 0.8f else 0.11f
                 EnginePhase.ONLINE -> 0.7f + 0.3f * wake
                 EnginePhase.GENERATING -> 0.78f + 0.12f * sin(age * 3f)
                 EnginePhase.RELEASING -> fade * 0.72f
@@ -187,7 +192,7 @@ internal class NeuralRenderer {
             }
             EnginePhase.GENERATING -> {
                 pen.color = rimColor
-                for (i in 0 until sources) {
+                for (i in 0 until SEGMENTS) {
                     arc(canvas, sourceAngle(i) - 6f, 12f)
                 }
             }
@@ -207,9 +212,7 @@ internal class NeuralRenderer {
 
     private fun scan() = sin(age * 2.5f) * 85f
 
-    private val sources get() = if (compact) 2 else 3
-
-    private fun sourceAngle(index: Int) = rotation - 90f + index * 360f / sources
+    private fun sourceAngle(index: Int) = rotation - 90f + index * 360f / SEGMENTS
 
     private fun links(canvas: Canvas, x: Float, y: Float, gathering: Float, beat: Float, release: Float) {
         val online = phase == EnginePhase.ONLINE || phase == EnginePhase.GENERATING
@@ -233,34 +236,26 @@ internal class NeuralRenderer {
         val count = when {
             wake > 0f -> if (compact) 2 else 6
             gathering > 0f -> 1
-            thinking -> sources
             compact -> 1
             verifying || loading || shutting -> 2
             else -> 1
         }
         val outward = wake > 0f || shutting || result > 0f || release > 0f
-        var arrival = 0f
-        if (fraction < 1f) {
+        val collecting = thinking && gathering == 0f
+        val arrival = if (collecting) collectEnergy(canvas, x, y, fraction) else 0f
+        if (!collecting && fraction < 1f) {
             for (i in 0 until count) {
                 val angle = when {
                     verifying -> scan() + i * 180f
                     thinking -> sourceAngle(i)
                     else -> rotation - 60f + i * 360f / count
                 }
-                val offset = if (thinking && gathering == 0f) {
-                    // 信号を等間隔で送り、核に届いた直後だけ短く輝かせる。
-                    val travel = (fraction + i.toFloat() / count) % 1f
-                    arrival = maxOf(arrival, 1f - travel * 6f)
-                    travel
-                } else {
-                    fraction
-                }
                 link(
                     canvas = canvas,
                     x = x,
                     y = y,
                     angle = angle * RAD,
-                    distance = if (outward) offset else 1f - offset,
+                    distance = if (outward) fraction else 1f - fraction,
                     dim = thinking && gathering > 0f,
                 )
             }
@@ -283,6 +278,46 @@ internal class NeuralRenderer {
         canvas.drawCircle(x, y, radius * 1.35f, pen)
         pen.alpha = 235
         canvas.drawCircle(x, y, radius * 0.8f, pen)
+    }
+
+    /**
+     * 直交する4本を一組にして順に核へ送り、到着直後の発光量を返す。
+     * 常時12本の線が核を覆わないよう、移動点とその後ろの短い軌跡だけを一括描画する。
+     */
+    private fun collectEnergy(canvas: Canvas, x: Float, y: Float, fraction: Float): Float {
+        var arrival = 0f
+        for (i in 0 until SEGMENTS) {
+            val travel = (fraction + (i % WAVES).toFloat() / WAVES) % 1f
+            arrival = maxOf(arrival, 1f - travel * 6f)
+            val angle = sourceAngle(i) * RAD
+            val dx = RING * cos(angle) - x
+            val dy = RING * sin(angle) - y
+            // 核に近づくほど加速する。尾は外周で止め、区画の外へはみ出さない。
+            val distance = 1f - travel * (0.55f + 0.45f * travel)
+            val tail = minOf(1f, distance + 0.24f)
+            val headX = x + dx * distance
+            val headY = y + dy * distance
+            heads[i * 2] = headX
+            heads[i * 2 + 1] = headY
+            trails[i * 4] = headX
+            trails[i * 4 + 1] = headY
+            trails[i * 4 + 2] = x + dx * tail
+            trails[i * 4 + 3] = y + dy * tail
+        }
+        pen.color = rimColor
+        pen.strokeWidth = if (compact) 5f else 3f
+        pen.alpha = 125
+        canvas.drawLines(trails, pen)
+        pen.color = signal
+        pen.strokeWidth = if (compact) 2.3f else 1.2f
+        pen.alpha = 210
+        canvas.drawLines(trails, pen)
+        pen.strokeCap = Paint.Cap.ROUND
+        pen.strokeWidth = if (compact) 7.5f else 5f
+        pen.alpha = 255
+        canvas.drawPoints(heads, pen)
+        pen.strokeCap = Paint.Cap.BUTT
+        return arrival
     }
 
     /** 二次曲線上の移動点を直接計算し、描画中にPathや座標配列を作らない。 */
