@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import jp.hotdrop.orion.data.IncomingIntelligenceRepository
+import jp.hotdrop.orion.data.InvalidReportFile
 import jp.hotdrop.orion.model.ReportBlock
 import jp.hotdrop.orion.model.parseReport
 import jp.hotdrop.orion.navigation.OrionDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -19,11 +22,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class ReportDialog { Discard, Delete }
+sealed interface ReportDialog {
+    data object Discard : ReportDialog
+    data object Delete : ReportDialog
+    data class Replace(val source: String) : ReportDialog
+}
 
 data class ReportState(
     val loading: Boolean = false,
     val editing: Boolean = false,
+    val creating: Boolean = false,
+    val importing: Boolean = false,
     val busy: Boolean = false,
     val source: String = "",
     val blocks: List<ReportBlock> = emptyList(),
@@ -42,7 +51,8 @@ class ReportViewModel @Inject constructor(
 ) : ViewModel() {
     private var id: String? = handle[OrionDestination.INCOMING_DOCUMENT_ID]
     private var original = ""
-    private val state = MutableStateFlow(ReportState(editing = id == null))
+    private var importJob: Job? = null
+    private val state = MutableStateFlow(ReportState(editing = id == null, creating = id == null))
     val uiState = state.asStateFlow()
     private val close = Channel<Unit>(Channel.CONFLATED)
     val closed = close.receiveAsFlow()
@@ -77,12 +87,43 @@ class ReportViewModel @Inject constructor(
     fun edit() = state.update { it.copy(editing = true, error = null) }
 
     fun change(source: String) {
-        if (!state.value.busy) state.update { it.copy(source = source, error = null) }
+        if (state.value.busy || state.value.dialog != null) return
+        state.update { it.copy(source = source, error = null) }
+    }
+
+    /** 新規入力だけを対象にする。読み込み中の戻る操作で中止でき、保存はユーザーに委ねる。 */
+    internal fun importFile(read: suspend () -> String) {
+        val current = state.value
+        if (!current.creating || current.busy || current.dialog != null) return
+        state.update { it.copy(importing = true, busy = true, error = null) }
+        importJob = viewModelScope.launch {
+            val result = try {
+                val source = read()
+                if (current.source.isEmpty()) {
+                    current.copy(source = source, error = null)
+                } else {
+                    current.copy(dialog = ReportDialog.Replace(source), error = null)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: InvalidReportFile) {
+                current.copy(error = error.reason)
+            } catch (_: Exception) {
+                current.copy(error = "ファイルを読み込めませんでした。再度選択してください。")
+            }
+            // 中止後にプロバイダから遅れて届いた結果で、再入力した本文を戻さない。
+            ensureActive()
+            state.value = result
+        }
     }
 
     fun back() {
         val current = state.value
         when {
+            current.importing -> {
+                importJob?.cancel()
+                state.update { it.copy(importing = false, busy = false) }
+            }
             current.busy -> return
             current.dialog != null -> dismiss()
             current.editing && current.source != original -> state.update { it.copy(dialog = ReportDialog.Discard) }
@@ -103,7 +144,8 @@ class ReportViewModel @Inject constructor(
     fun dismiss() = state.update { it.copy(dialog = null) }
 
     fun confirm() {
-        when (state.value.dialog) {
+        when (val dialog = state.value.dialog) {
+            is ReportDialog.Replace -> state.update { it.copy(source = dialog.source, dialog = null) }
             ReportDialog.Discard -> leaveEditorOrClose()
             ReportDialog.Delete -> write("削除できませんでした。") {
                 repository.delete(checkNotNull(id))
@@ -115,7 +157,7 @@ class ReportViewModel @Inject constructor(
 
     fun save() {
         val source = state.value.source
-        if (!state.value.editing || source.isBlank()) return
+        if (!state.value.editing || state.value.dialog != null || source.isBlank()) return
         write("保存できませんでした。入力を保持しています。") {
             val savedReport = repository.save(id = id, markdown = source)
             handle[OrionDestination.INCOMING_DOCUMENT_ID] = savedReport.id

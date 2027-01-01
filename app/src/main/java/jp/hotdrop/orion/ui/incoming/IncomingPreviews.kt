@@ -55,11 +55,19 @@ class IncomingPreviewStates : PreviewParameterProvider<IncomingIntelligenceUiSta
 
 class ReportPreviewStates : PreviewParameterProvider<ReportState> {
     private val editor = ReportState(editing = true, source = example)
+    private val draft = editor.copy(creating = true)
     private val reader = ReportState(source = example, blocks = parseReport(example))
     override val values = sequenceOf(
         ReportState(loading = true),
         ReportState(error = "本文を読み込めませんでした。"),
-        ReportState(editing = true),
+        draft.copy(source = ""),
+        draft,
+        draft.copy(source = example.repeat(20)),
+        draft.copy(importing = true, busy = true),
+        draft.copy(dialog = ReportDialog.Replace("# Weekly")),
+        draft.copy(dialog = ReportDialog.Discard),
+        draft.copy(error = "ファイルを読み込めませんでした。再度選択してください。"),
+        draft.copy(busy = true),
         editor,
         editor.copy(source = example.repeat(20)),
         editor.copy(busy = true),
@@ -92,6 +100,7 @@ private fun ReportPreview(@PreviewParameter(ReportPreviewStates::class) state: R
             ReportScreen(
                 state = state,
                 onChange = {},
+                onOpenFile = {},
                 onSave = {},
                 onEdit = {},
                 onDelete = {},

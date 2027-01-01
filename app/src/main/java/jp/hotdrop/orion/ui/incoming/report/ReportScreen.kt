@@ -29,6 +29,7 @@ import jp.hotdrop.orion.ui.theme.OrionError
 internal fun ReportScreen(
     state: ReportState,
     onChange: (String) -> Unit,
+    onOpenFile: () -> Unit,
     onSave: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -63,14 +64,29 @@ internal fun ReportScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 )
-                TextButton(
-                    onClick = onSave,
-                    enabled = !state.busy && state.source.isNotBlank(),
-                    border = BorderStroke(1.dp, OrionCyan),
-                    shape = shape,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(if (state.busy) "SAVING…" else "SAVE")
+                    if (state.creating) {
+                        TextButton(
+                            onClick = onOpenFile,
+                            enabled = !state.busy,
+                            shape = shape,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(if (state.importing) "READING…" else "OPEN FILE")
+                        }
+                    }
+                    TextButton(
+                        onClick = onSave,
+                        enabled = !state.busy && state.source.isNotBlank(),
+                        border = BorderStroke(1.dp, OrionCyan),
+                        shape = shape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (state.busy && !state.importing) "SAVING…" else "SAVE")
+                    }
                 }
             }
             state.blocks.isEmpty() -> TextButton(onClick = onRetry) { Text("RETRY") }
@@ -100,15 +116,24 @@ internal fun ReportScreen(
         }
     }
     state.dialog?.let { dialog ->
-        val deleting = dialog == ReportDialog.Delete
+        val title = when (dialog) {
+            ReportDialog.Delete -> "資料を削除しますか？"
+            ReportDialog.Discard -> "変更を破棄しますか？"
+            is ReportDialog.Replace -> "入力中の本文を置き換えますか？"
+        }
+        val action = when (dialog) {
+            ReportDialog.Delete -> "削除"
+            ReportDialog.Discard -> "破棄"
+            is ReportDialog.Replace -> "置き換える"
+        }
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(if (deleting) "資料を削除しますか？" else "変更を破棄しますか？") },
+            title = { Text(title) },
             text = {
-                Text(if (deleting) "原文とお気に入りを削除します。元に戻せません。" else "未保存の入力は失われます。")
+                Text(if (dialog == ReportDialog.Delete) "原文とお気に入りを削除します。元に戻せません。" else "未保存の入力は失われます。")
             },
             confirmButton = {
-                TextButton(onClick = onConfirm) { Text(if (deleting) "削除" else "破棄") }
+                TextButton(onClick = onConfirm) { Text(action) }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) { Text("キャンセル") }
